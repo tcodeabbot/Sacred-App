@@ -71,7 +71,11 @@ supabase db push
 - Additive only, and every default reproduces the previous behaviour. The client
   defaults each column when it reads null, so an un-migrated database still
   works.
-- **Status**: Needs to be applied
+- **Status**: APPLIED 2026-12-08 (at the owner's instruction, after "Not Saved"
+  errors on the new reminder rows: the columns did not exist, so Postgres
+  rejected the whole write). All 7 existing prayer_schedule rows took
+  reminder_enabled = true and the single user_settings row took the defaults;
+  nothing was rewritten.
 
 ## Current Migration Status
 

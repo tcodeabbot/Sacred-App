@@ -16,6 +16,29 @@
  */
 import { PrayerScheduleItem, UserSettings } from '@/types';
 
+/**
+ * Every setting planReminders reads.
+ *
+ * Reminders are registered with the OS, not re-derived on render, so a change
+ * to any of these has to reach the scheduler. Both places that trigger a
+ * resync — the store's updateSettings and the effect in app/_layout.tsx — work
+ * from this one list, because each had its own hand-written copy and a setting
+ * missing from either looks saved while the phone keeps the old notifications.
+ */
+export const REMINDER_SETTING_KEYS = [
+  'notificationsEnabled',
+  'reminderLeadMinutes',
+  'quietHoursEnabled',
+  'quietHoursStart',
+  'quietHoursEnd',
+  'prayerSchedule',
+] as const satisfies readonly (keyof UserSettings)[];
+
+/** Whether a settings change can alter which reminders exist. */
+export function affectsReminders(patch: Partial<UserSettings>): boolean {
+  return REMINDER_SETTING_KEYS.some((key) => patch[key] !== undefined);
+}
+
 /** The lead times offered. Minutes before the prayer is due. */
 export const REMINDER_LEAD_OPTIONS = [0, 5, 10, 15, 30] as const;
 
@@ -134,6 +157,36 @@ export function planReminders(settings: ReminderSettings): ReminderPlanItem[] {
   }
 
   return plan;
+}
+
+/**
+ * What the current settings will actually do, in one line.
+ *
+ * Quiet hours and the per-prayer switch can between them silence every
+ * reminder, and the rows that caused it each look harmless on their own: a
+ * window of 22:00-07:00 with a lead time of 15 minutes silences a 07:00 prayer
+ * without either row saying so. Silently sending nothing is indistinguishable
+ * from the feature being broken, so the screen says what will happen.
+ */
+export function reminderSummary(settings: ReminderSettings): string {
+  if (!settings.notificationsEnabled) return 'Reminders are off.';
+
+  const live = settings.prayerSchedule.filter((item) => item.enabled).length;
+  if (live === 0) return 'No prayer times yet, so there is nothing to remind you about.';
+
+  const planned = planReminders(settings).length;
+
+  if (planned === 0) {
+    return `Nothing will remind you: all ${live} of your prayer times are silent or inside your quiet hours.`;
+  }
+
+  if (planned < live) {
+    return `${planned} of your ${live} prayer times will remind you. The other ${live - planned} are silent or inside your quiet hours.`;
+  }
+
+  return live === 1
+    ? 'Your prayer time will remind you.'
+    : `All ${live} of your prayer times will remind you.`;
 }
 
 /** How a reminder should read, given how far ahead of the prayer it arrives. */

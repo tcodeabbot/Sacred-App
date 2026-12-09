@@ -8,6 +8,7 @@
  */
 import {
   REMINDER_LEAD_OPTIONS,
+  reminderSummary,
   formatMinutesToTime,
   isWithinQuietHours,
   parseTimeToMinutes,
@@ -238,5 +239,81 @@ describe('the seam the whole app goes through', () => {
       expect(lead).toBeGreaterThanOrEqual(0);
       expect(lead).toBeLessThanOrEqual(60);
     }
+  });
+});
+
+/**
+ * Saying what the settings will actually do.
+ *
+ * Quiet hours and the per-prayer switch can between them silence every
+ * reminder while each row still looks harmless on its own — a 22:00-07:00
+ * window with a 15-minute lead silences a 07:00 prayer and neither row says
+ * so. Sending nothing silently is indistinguishable from a broken feature.
+ */
+describe('the summary the Settings screen shows', () => {
+  const three = [
+    item({ id: '1', time: '07:00' }),
+    item({ id: '2', time: '12:00' }),
+    item({ id: '3', time: '22:30' }),
+  ];
+
+  it('says so plainly when reminders are off', () => {
+    expect(reminderSummary({ ...base, notificationsEnabled: false })).toBe('Reminders are off.');
+  });
+
+  it('says there is nothing to remind about with no prayer times', () => {
+    expect(reminderSummary({ ...base, prayerSchedule: [] })).toMatch(/No prayer times yet/);
+  });
+
+  it('confirms when every prayer time will remind', () => {
+    expect(reminderSummary({ ...base, prayerSchedule: three })).toBe(
+      'All 3 of your prayer times will remind you.'
+    );
+  });
+
+  it('reads naturally for a single prayer time', () => {
+    expect(reminderSummary(base)).toBe('Your prayer time will remind you.');
+  });
+
+  it('counts how many quiet hours took out', () => {
+    expect(
+      reminderSummary({ ...base, prayerSchedule: three, quietHoursEnabled: true })
+    ).toBe(
+      '2 of your 3 prayer times will remind you. The other 1 are silent or inside your quiet hours.'
+    );
+  });
+
+  /** The failure that would otherwise look exactly like a broken feature. */
+  it('warns when the settings silence everything', () => {
+    const summary = reminderSummary({
+      ...base,
+      prayerSchedule: three,
+      quietHoursEnabled: true,
+      // 06:00 to 23:59 leaves none of the three prayer times able to remind.
+      quietHoursStart: '06:00',
+      quietHoursEnd: '23:59',
+    });
+
+    expect(summary).toMatch(/Nothing will remind you/);
+    expect(summary).toMatch(/all 3 of your prayer times/);
+  });
+
+  it('warns when every prayer time was individually silenced', () => {
+    const summary = reminderSummary({
+      ...base,
+      prayerSchedule: three.map((entry) => ({ ...entry, reminderEnabled: false })),
+    });
+
+    expect(summary).toMatch(/Nothing will remind you/);
+  });
+
+  /** A prayer that is switched off is not a reminder the user is missing. */
+  it('counts only prayer times that are switched on', () => {
+    const summary = reminderSummary({
+      ...base,
+      prayerSchedule: [...three, item({ id: '4', time: '15:00', enabled: false })],
+    });
+
+    expect(summary).toBe('All 3 of your prayer times will remind you.');
   });
 });

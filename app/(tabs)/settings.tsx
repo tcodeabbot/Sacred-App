@@ -36,7 +36,7 @@ import {
   formatVersionLabel,
   resolveRateAction,
 } from '@/lib/settings';
-import { REMINDER_LEAD_OPTIONS } from '@/lib/reminders';
+import { REMINDER_LEAD_OPTIONS, reminderSummary } from '@/lib/reminders';
 
 /**
  * ============================================================================
@@ -332,7 +332,11 @@ export default function SettingsScreen() {
                 <SettingsToggleRow
                   iconName="moon-outline"
                   label="Quiet Hours"
-                  description="No reminders inside this window. Prayer times still pause your apps."
+                  description={
+                    settings.quietHoursEnabled
+                      ? `${formatQuietHours(settings.quietHoursStart, settings.quietHoursEnd)}. Prayer times still pause your apps.`
+                      : 'No reminders inside a window you choose. Prayer times still pause your apps.'
+                  }
                   value={settings.quietHoursEnabled}
                   onValueChange={(quietHoursEnabled) => void persist({ quietHoursEnabled })}
                 />
@@ -357,10 +361,15 @@ export default function SettingsScreen() {
               </>
             )}
           </View>
-          {settings.notificationsEnabled && settings.quietHoursEnabled && (
+          {/*
+            Says what these settings will actually do. Quiet hours and the
+            per-prayer switch can between them silence everything while each row
+            still looks harmless, and sending nothing silently is impossible to
+            tell apart from the feature being broken.
+          */}
+          {settings.notificationsEnabled && (
             <Text style={styles.sectionNote}>
-              {formatQuietHours(settings.quietHoursStart, settings.quietHoursEnd)}. To silence one
-              prayer time only, open Prayer Schedule.
+              {reminderSummary(settings)} To silence one prayer time only, open Prayer Schedule.
             </Text>
           )}
         </View>
