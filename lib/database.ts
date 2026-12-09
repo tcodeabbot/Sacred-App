@@ -9,6 +9,8 @@ import {
   PrayerScheduleItem,
   PrayerCollection,
   UserPrayer,
+  JournalEntry,
+  ScriptureFavorite,
 } from '@/types';
 import { secondsToStoredMinutes, storedMinutesToSeconds } from '@/lib/prayerSession';
 
@@ -946,6 +948,195 @@ export async function deleteUserPrayer(prayerId: string) {
     .from('prayers')
     .delete()
     .eq('id', prayerId);
+
+  if (error) throw error;
+}
+
+// ============================================================================
+// JOURNAL OPERATIONS
+//
+// A journal entry is a prayer_sessions row that carries text in journal_entry.
+// There is no journal table: writing belongs to the prayer that produced it, so
+// an entry can always say how long that prayer ran and what interrupted it.
+// Migration 006 adds the partial index these queries run on.
+// ============================================================================
+
+/** How many entries one page of the Journal list holds. */
+export const JOURNAL_PAGE_SIZE = 25;
+
+/**
+ * One page of the account's reflections, newest first.
+ *
+ * Paginated by `before` rather than by offset: entries are read newest-first
+ * while new ones are still being written at that end, and an offset would skip
+ * or repeat rows as the list grew under the user.
+ */
+export async function getJournalEntries(
+  userId: string,
+  options: { limit?: number; before?: Date } = {}
+): Promise<JournalEntry[]> {
+  const limit = options.limit ?? JOURNAL_PAGE_SIZE;
+
+  let query = supabase
+    .from('prayer_sessions')
+    .select('id, started_at, duration, triggered_by, mode, journal_entry, tags')
+    .eq('user_id', userId)
+    .not('journal_entry', 'is', null)
+    .order('started_at', { ascending: false })
+    .limit(limit);
+
+  if (options.before) {
+    query = query.lt('started_at', options.before.toISOString());
+  }
+
+  const { data, error } = await query;
+
+  if (error) throw error;
+
+  return (data ?? [])
+    .map((session) => ({
+      id: session.id,
+      startedAt: new Date(session.started_at),
+      duration: storedMinutesToSeconds(session.duration),
+      triggeredBy: session.triggered_by,
+      mode: session.mode ?? undefined,
+      text: (session.journal_entry ?? '').trim(),
+      tags: session.tags ?? [],
+    }))
+    // An entry whitespace alone cannot be told apart from no entry, and the
+    // column's NOT NULL check does not catch it.
+    .filter((entry) => entry.text.length > 0) as JournalEntry[];
+}
+
+/**
+ * How many reflections the account holds.
+ *
+ * A head-only count rather than reading the rows: Journey wants the number for
+ * one line of text, and its history query deliberately does not select
+ * journal_entry — pulling every entry's full text to count them would make the
+ * heat map's query carry the whole journal.
+ */
+export async function countJournalEntries(userId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('prayer_sessions')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .not('journal_entry', 'is', null);
+
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** A single reflection, for the entry screen opened from the list. */
+export async function getJournalEntry(sessionId: string): Promise<JournalEntry | null> {
+  const { data, error } = await supabase
+    .from('prayer_sessions')
+    .select('id, started_at, duration, triggered_by, mode, journal_entry, tags')
+    .eq('id', sessionId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+
+  return {
+    id: data.id,
+    startedAt: new Date(data.started_at),
+    duration: storedMinutesToSeconds(data.duration),
+    triggeredBy: data.triggered_by,
+    mode: data.mode ?? undefined,
+    text: (data.journal_entry ?? '').trim(),
+    tags: data.tags ?? [],
+  };
+}
+
+/** Saves an edit to an existing reflection. */
+export async function updateJournalEntry(
+  sessionId: string,
+  updates: { text?: string; tags?: string[] }
+) {
+  const { error } = await supabase
+    .from('prayer_sessions')
+    .update({
+      // Left undefined when the caller is not changing it, so the column keeps
+      // what it had rather than being blanked.
+      journal_entry: updates.text === undefined ? undefined : updates.text.trim() || null,
+      tags: updates.tags,
+    })
+    .eq('id', sessionId);
+
+  if (error) throw error;
+}
+
+/**
+ * Deletes the writing, keeping the prayer.
+ *
+ * Clearing the column rather than deleting the row: the prayer really happened,
+ * and removing it would silently take a day off the user's streak and their
+ * totals as the price of deleting a reflection.
+ */
+export async function deleteJournalEntry(sessionId: string) {
+  const { error } = await supabase
+    .from('prayer_sessions')
+    .update({ journal_entry: null })
+    .eq('id', sessionId);
+
+  if (error) throw error;
+}
+
+// ============================================================================
+// SAVED VERSE OPERATIONS
+//
+// scripture_reflections cannot hold these: its reflection column is NOT NULL,
+// and "keep this verse" is not a reflection. Table added in migration 006.
+// ============================================================================
+
+export async function getScriptureFavorites(userId: string): Promise<ScriptureFavorite[]> {
+  const { data, error } = await supabase
+    .from('scripture_favorites')
+    .select('scripture_id, text, reference, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    scriptureId: row.scripture_id,
+    text: row.text,
+    reference: row.reference,
+    createdAt: new Date(row.created_at),
+  }));
+}
+
+/**
+ * Keeps a verse.
+ *
+ * The text and reference are stored alongside the id so a saved verse still
+ * reads correctly if the shipped library is later re-worded or re-translated.
+ * Upserted, because saving a verse twice is the same fact, not two of them.
+ */
+export async function addScriptureFavorite(
+  userId: string,
+  verse: { id: string; text: string; reference: string }
+) {
+  const { error } = await supabase.from('scripture_favorites').upsert(
+    {
+      user_id: userId,
+      scripture_id: verse.id,
+      text: verse.text,
+      reference: verse.reference,
+    },
+    { onConflict: 'user_id,scripture_id' }
+  );
+
+  if (error) throw error;
+}
+
+export async function removeScriptureFavorite(userId: string, scriptureId: string) {
+  const { error } = await supabase
+    .from('scripture_favorites')
+    .delete()
+    .eq('user_id', userId)
+    .eq('scripture_id', scriptureId);
 
   if (error) throw error;
 }

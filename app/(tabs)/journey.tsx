@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { HeatMap } from '@/components/journey/HeatMap';
@@ -12,7 +13,7 @@ import { colors } from '@/constants/colors';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRefreshUserData } from '@/hooks/useRefreshUserData';
-import { getPrayerSessionsSince } from '@/lib/database';
+import { countJournalEntries, getPrayerSessionsSince } from '@/lib/database';
 import { PrayerSession } from '@/types';
 import {
   HEAT_MAP_WEEKS,
@@ -99,6 +100,40 @@ export default function JourneyScreen() {
     router.push('/(modals)/prayer-schedule');
   }, [router]);
 
+  const openJournal = useCallback(() => {
+    router.push('/(modals)/journal');
+  }, [router]);
+
+  /**
+   * How many reflections the account holds.
+   *
+   * Its own count query: the history query above deliberately selects no
+   * journal text, so counting from `history` would always say zero.
+   */
+  const [writtenCount, setWrittenCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) {
+        setWrittenCount(0);
+        return;
+      }
+
+      let active = true;
+
+      countJournalEntries(userId)
+        .then((count) => {
+          if (active) setWrittenCount(count);
+        })
+        // A count is decoration; the card still works without it.
+        .catch((error) => console.warn('Could not count reflections:', error));
+
+      return () => {
+        active = false;
+      };
+    }, [userId])
+  );
+
   // Totals come from the server and history from the session table; either one
   // alone is enough to mean this account has prayed.
   const hasHistory = stats.totalPrayers > 0 || history.length > 0;
@@ -147,6 +182,31 @@ export default function JourneyScreen() {
           </>
         )}
 
+        {/*
+          Always offered, even with nothing written yet: the journal screen
+          explains how to start one, and hiding the entry point is how the
+          feature stayed invisible.
+        */}
+        <Pressable
+          style={styles.journalCard}
+          onPress={openJournal}
+          accessibilityRole="button"
+          accessibilityLabel="Open your reflections"
+        >
+          <View style={styles.journalIcon}>
+            <Ionicons name="create-outline" size={20} color={colors.accent.primary} />
+          </View>
+          <View style={styles.journalCopy}>
+            <Text style={styles.journalTitle}>Reflections</Text>
+            <Text style={styles.journalSubtitle}>
+              {writtenCount > 0
+                ? `${writtenCount} prayer${writtenCount === 1 ? '' : 's'} you wrote in`
+                : 'What you write during prayer is kept here'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.text.tertiary} />
+        </Pressable>
+
         <View style={styles.bottomSpacer} />
       </ScrollView>
     </SafeAreaView>
@@ -170,6 +230,38 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     marginTop: 10,
     marginBottom: 20,
+  },
+  journalCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 8,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  journalIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent.primaryLight,
+  },
+  journalCopy: {
+    flex: 1,
+  },
+  journalTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  journalSubtitle: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    marginTop: 2,
   },
   bottomSpacer: {
     height: 100,

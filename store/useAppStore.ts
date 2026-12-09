@@ -1,7 +1,6 @@
 import { create } from 'zustand';
-import { BlockedAppSelection, PrayerMode, PrayerSession, UserSettings, UserStats, Scripture, ScriptureReflection } from '@/types';
+import { BlockedAppSelection, PrayerMode, PrayerSession, UserSettings, UserStats } from '@/types';
 import { EMPTY_APP_SELECTION, getBlockedAppSelection } from '@/services/iosScreenTime';
-import { scriptures } from '@/constants/prayers';
 import {
   getPrayerSchedule,
   getOnboardingCompleted,
@@ -36,6 +35,15 @@ export interface CompletePrayerOptions {
   mode?: PrayerMode;
   triggeredBy?: string | null;
   tags?: string[];
+  /**
+   * What the user wrote during the prayer, if anything.
+   *
+   * Carried here because the journal belongs to the session that produced it:
+   * createPrayerSession writes it to prayer_sessions.journal_entry, which is
+   * where the Journal screens read it back from. Before this existed the
+   * column could never be filled by any route through the app.
+   */
+  journalEntry?: string;
 }
 
 interface AppState {
@@ -70,10 +78,6 @@ interface AppState {
   currentPrayer: PrayerSession | null;
   isInterceptActive: boolean;
 
-  // Scripture & Reflections
-  scriptureReflections: ScriptureReflection[];
-  favoriteScriptures: Scripture[];
-  todaysScripture: Scripture | null;
   weeklyInsight: string | null;
 
   // Actions
@@ -104,13 +108,9 @@ interface AppState {
 
   // New actions for Phase 2
   startPrayerWithMode: (mode: 'silent' | 'scripture' | 'written', intent?: string, triggeredBy?: string) => void;
-  updatePrayerJournal: (journalEntry: string) => void;
   completePrayerWithIntent: (tags?: string[]) => void;
-  addScriptureReflection: (scriptureId: string, reflection: string) => void;
-  toggleScriptureFavorite: (scripture: Scripture) => void;
   checkStreakWithGraceDays: () => void;
   calculateWeeklyInsight: () => void;
-  setTodaysScripture: () => void;
 }
 
 const initialSettings: UserSettings = {
@@ -165,10 +165,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   currentPrayer: null,
   isInterceptActive: false,
 
-  // Scripture & Reflections
-  scriptureReflections: [],
-  favoriteScriptures: [],
-  todaysScripture: scriptures[0], // Start with first scripture
   weeklyInsight: null,
 
   /**
@@ -324,6 +320,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       triggeredBy: options?.triggeredBy ?? currentPrayer?.triggeredBy ?? null,
       mode: options?.mode ?? currentPrayer?.mode,
       tags: options?.tags ?? currentPrayer?.tags,
+      // Empty text is left undefined rather than stored as '': an entry that
+      // exists but says nothing would show up in the Journal list as a blank.
+      journalEntry: options?.journalEntry?.trim() || currentPrayer?.journalEntry,
     };
 
     set({
@@ -389,18 +388,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ currentPrayer: newPrayer, isInterceptActive: false });
   },
 
-  updatePrayerJournal: (journalEntry) => {
-    const { currentPrayer } = get();
-    if (currentPrayer) {
-      set({
-        currentPrayer: {
-          ...currentPrayer,
-          journalEntry,
-        },
-      });
-    }
-  },
-
   completePrayerWithIntent: (tags) => {
     const { currentPrayer, todaysPrayers, stats } = get();
     if (currentPrayer) {
@@ -425,42 +412,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       // Check streak and calculate weekly insight
       get().checkStreakWithGraceDays();
       get().calculateWeeklyInsight();
-    }
-  },
-
-  addScriptureReflection: (scriptureId, reflection) => {
-    const { scriptureReflections } = get();
-    const scripture = scriptures.find(s => s.id === scriptureId);
-
-    if (scripture) {
-      const newReflection: ScriptureReflection = {
-        id: Date.now().toString(),
-        scriptureId,
-        text: scripture.text,
-        reference: scripture.reference,
-        reflection,
-        createdAt: new Date(),
-        isFavorite: false,
-      };
-
-      set({
-        scriptureReflections: [...scriptureReflections, newReflection],
-      });
-    }
-  },
-
-  toggleScriptureFavorite: (scripture) => {
-    const { favoriteScriptures } = get();
-    const isAlreadyFavorite = favoriteScriptures.some(s => s.id === scripture.id);
-
-    if (isAlreadyFavorite) {
-      set({
-        favoriteScriptures: favoriteScriptures.filter(s => s.id !== scripture.id),
-      });
-    } else {
-      set({
-        favoriteScriptures: [...favoriteScriptures, scripture],
-      });
     }
   },
 
@@ -553,13 +504,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ weeklyInsight: insight });
   },
 
-  setTodaysScripture: () => {
-    // Rotate through scriptures based on day of year
-    const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24));
-    const scriptureIndex = dayOfYear % scriptures.length;
-    set({ todaysScripture: scriptures[scriptureIndex] });
-  },
-
   loadUserData: async (userId) => {
     try {
       const [stats, sessions] = await Promise.all([
@@ -587,8 +531,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     todaysPrayers: [],
     currentPrayer: null,
     isInterceptActive: false,
-    scriptureReflections: [],
-    favoriteScriptures: [],
     weeklyInsight: null,
   }),
 

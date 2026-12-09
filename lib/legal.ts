@@ -31,7 +31,7 @@ export interface FaqItem {
  * time the app is opened is worse than no date at all. Whoever edits the
  * sections below edits this line in the same change.
  */
-export const PRIVACY_POLICY_LAST_UPDATED = '2026-12-07';
+export const PRIVACY_POLICY_LAST_UPDATED = '2026-12-08';
 
 /**
  * Shown at the top of the policy, not buried at the bottom.
@@ -72,14 +72,16 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
       'Your prayer sessions: when each prayer started and ended, how long it lasted, how you prayed, and the intention, journal entry and tags you chose to add.',
       'Your statistics: streaks, totals and the grace days a streak has used.',
       'Your prayers, prayer collections and scripture reflections, including the text you wrote in them.',
+      'The verses you saved: the verse, its reference and when you saved it.',
     ],
   },
   {
     id: 'your-own-words',
     heading: 'The things you write',
     paragraphs: [
-      'Intentions, journal entries, tags and scripture reflections are free text. They are stored as you typed them, in your account, so the app can show them back to you in Journey and in your prayer history.',
-      'They are not sent anywhere else, not shown to other users, not used to train anything, and not read for any purpose beyond showing them to you. They do sit on the hosting provider’s servers, because that is where your account lives.',
+      'Intentions, journal entries, tags and scripture reflections are free text. They are stored as you typed them, in your account, so the app can show them back to you — the Reflections screen, reached from Journey, lists everything you have written during prayer.',
+      'They are not sent anywhere else, not shown to other users, not used to train anything, and not read for any purpose beyond showing them to you. They do sit on the hosting provider’s servers, because that is where your account lives, and they are not encrypted in a way that would stop whoever administers that database from reading them.',
+      'While you are still writing during a prayer, the unfinished entry is also kept on the iPhone itself, so that leaving the app mid-sentence does not lose it. That copy is removed as soon as the entry is saved to your account.',
     ],
   },
   {
@@ -112,7 +114,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     heading: 'Who can reach your data',
     paragraphs: [
       'Every table is protected by row-level security and keyed to your account, so a signed-in session can only read and write that account’s own rows.',
-      'Sacred has no admin screen, no export and no way for one user to see another user’s data.',
+      'Sacred has no admin screen and no way for one user to see another user’s data. The only export is the one you run yourself, from the Reflections screen, which hands your own writing to the iPhone share sheet.',
     ],
   },
   {
@@ -120,6 +122,8 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     heading: 'What you can do with your data',
     paragraphs: [
       'You can edit or delete your prayers, prayer collections and reflections from inside the app, and you can change or delete entries in your prayer schedule.',
+      'Deleting a journal entry removes the words and keeps the prayer, so deleting your writing never costs you a day of your streak.',
+      'You can export everything you have written from the Reflections screen. It is handed to the iPhone share sheet as plain text; where it goes from there is your choice, and nothing is uploaded by Sacred to do it.',
       'You can sign out under Account in Settings. Signing out leaves your data in your account.',
       'You cannot delete your account from inside Sacred. There is no in-app account deletion in this build: an account and everything attached to it has to be removed on the server, and removing the account removes its rows with it.',
     ],
@@ -200,6 +204,15 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'Can I turn the prayer notifications off?',
     answer: [
       'Yes. Settings, then Prayer, then Prayer Reminders. Turning them off cancels the scheduled notifications and leaves your prayer schedule — and app pausing — exactly as it was.',
+    ],
+  },
+  {
+    id: 'journal',
+    question: 'How do I write during a prayer, and where does it go?',
+    answer: [
+      'While a prayer is running, tap Journal in the row of modes and write. A question is suggested from the day’s verse, and you can tag the entry — gratitude, struggle, request and so on.',
+      'The entry is saved with the prayer when you tap Amen, so each reflection keeps the date, the length of the prayer and what prompted it. Switching back to Silent or Scripture does not discard what you wrote.',
+      'To read them again, open Journey and tap Reflections. You can search them, filter by tag, edit one, delete one, or export them all.',
     ],
   },
   {

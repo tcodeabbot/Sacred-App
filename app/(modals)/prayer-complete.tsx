@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -37,6 +37,10 @@ export default function PrayerCompleteScreen() {
   // Null, not a guess: this screen used to claim "2 minutes with God" whenever
   // it could not find the session, which is a number the app invented.
   const durationPhrase = formatDurationPhrase(lastPrayer?.duration ?? null);
+
+  // Offered only when there is something to read: the point is to confirm the
+  // writing was kept, which is reassurance a blank journal cannot give.
+  const wroteSomething = Boolean(lastPrayer?.journalEntry?.trim());
 
   const checkScale = useSharedValue(0);
   const checkOpacity = useSharedValue(0);
@@ -106,6 +110,18 @@ export default function PrayerCompleteScreen() {
                 FamilyControls tokens, so the app can never know which app the
                 user was reaching for. */}
             <Button title="Return Home" onPress={() => router.replace('/(tabs)')} />
+
+            {wroteSomething && (
+              <Pressable
+                style={styles.journalLink}
+                onPress={() => router.push('/(modals)/journal')}
+                accessibilityRole="button"
+                accessibilityLabel="Read what you wrote"
+              >
+                <Ionicons name="create-outline" size={16} color={colors.text.secondary} />
+                <Text style={styles.journalLinkText}>Your reflection is saved — read it</Text>
+              </Pressable>
+            )}
           </View>
         </SafeAreaView>
       </LinearGradient>
@@ -114,6 +130,19 @@ export default function PrayerCompleteScreen() {
 }
 
 const styles = StyleSheet.create({
+  journalLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 14,
+    height: 44,
+  },
+  journalLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
   container: {
     flex: 1,
   },

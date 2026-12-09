@@ -191,7 +191,10 @@ export default function HomeScreen() {
 
         <ProtectionCard summary={protection} onPress={() => router.push('/(tabs)/settings')} />
 
-        <ScriptureChip scripture={scripture} />
+        <ScriptureChip
+          scripture={scripture}
+          onOpen={() => router.push('/(modals)/scripture')}
+        />
 
         <DayTimeline
           plan={plan}

@@ -123,8 +123,42 @@ export interface Scripture {
   id: string;
   text: string;
   reference: string;
+  /**
+   * Which public-domain translation the text above is quoted from.
+   *
+   * Carried per verse, and displayed, because the library mixes two: see the
+   * licensing note at the top of constants/scriptures.ts.
+   */
+  translation: 'KJV' | 'WEB';
   whyToday?: string;
   theme?: string;
+}
+
+/** A verse the user chose to keep. */
+export interface ScriptureFavorite {
+  scriptureId: string;
+  text: string;
+  reference: string;
+  createdAt: Date;
+}
+
+/**
+ * A prayer session the user wrote something in.
+ *
+ * Not its own table: a journal entry is the text on a prayer_sessions row, so
+ * an entry always knows which prayer produced it, how long that prayer ran and
+ * what interrupted it. The list and detail screens read this shape.
+ */
+export interface JournalEntry {
+  /** The prayer session's id. There is one entry per session at most. */
+  id: string;
+  startedAt: Date;
+  /** SECONDS, like every other duration in the app. */
+  duration: number;
+  triggeredBy: string | null;
+  mode?: PrayerMode;
+  text: string;
+  tags: string[];
 }
 
 export interface ScriptureReflection {

@@ -10,10 +10,18 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 interface ScriptureChipProps {
   scripture: Scripture;
+  /**
+   * Opens the scripture screen.
+   *
+   * The chip used to be a dead end: it expanded to show the reflection and
+   * there was nowhere further to go, so the verse could not be read in full,
+   * kept, written about, or compared with any of the others.
+   */
+  onOpen?: () => void;
 }
 
 /** Today's verse, collapsed to the line itself and expandable for the reflection. */
-export function ScriptureChip({ scripture }: ScriptureChipProps) {
+export function ScriptureChip({ scripture, onOpen }: ScriptureChipProps) {
   const [expanded, setExpanded] = useState(false);
 
   const toggle = () => {
@@ -43,10 +51,26 @@ export function ScriptureChip({ scripture }: ScriptureChipProps) {
       <Text style={styles.verse}>&ldquo;{scripture.text}&rdquo;</Text>
       <Text style={styles.reference}>{scripture.reference}</Text>
 
-      {expanded && scripture.whyToday && (
+      {expanded && (
         <View style={styles.reflection}>
-          <Text style={styles.reflectionLabel}>WHY TODAY</Text>
-          <Text style={styles.reflectionText}>{scripture.whyToday}</Text>
+          {scripture.whyToday && (
+            <>
+              <Text style={styles.reflectionLabel}>WHY TODAY</Text>
+              <Text style={styles.reflectionText}>{scripture.whyToday}</Text>
+            </>
+          )}
+
+          {onOpen && (
+            <Pressable
+              onPress={onOpen}
+              style={styles.openRow}
+              accessibilityRole="button"
+              accessibilityLabel="Open scripture: save this verse, write about it, or browse the library"
+            >
+              <Text style={styles.openText}>Save, write or browse verses</Text>
+              <Ionicons name="chevron-forward" size={15} color={colors.accent.primary} />
+            </Pressable>
+          )}
         </View>
       )}
     </Pressable>
@@ -107,5 +131,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: colors.text.secondary,
+  },
+  openRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 14,
+  },
+  openText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.accent.primary,
   },
 });
