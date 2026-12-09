@@ -28,6 +28,19 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="bible"
+        options={{
+          title: 'Bible',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'book' : 'book-outline'}
+              size={24}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="prayers"
         options={{
           title: 'Prayers',

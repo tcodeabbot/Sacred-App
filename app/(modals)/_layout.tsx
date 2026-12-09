@@ -38,6 +38,7 @@ export default function ModalsLayout() {
       <Stack.Screen name="privacy" />
       <Stack.Screen name="help" />
       <Stack.Screen name="about" />
+      <Stack.Screen name="bible-copyright" />
     </Stack>
   );
 }

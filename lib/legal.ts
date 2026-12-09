@@ -85,6 +85,14 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     ],
   },
   {
+    id: 'bible',
+    heading: 'Reading the Bible',
+    paragraphs: [
+      'Bible text comes from API.Bible, a service run by American Bible Society. When you open a chapter, Sacred’s server asks API.Bible for it. The request names the translation and chapter; Sacred does not send your name, email address or account identifier with it.',
+      'Chapters you have read are kept on your iPhone for up to a month, and so is your place. Your place is forgotten when you sign out. Neither is saved to your account.',
+    ],
+  },
+  {
     id: 'screen-time',
     heading: 'Which apps you pause',
     paragraphs: [
@@ -213,6 +221,14 @@ export const FAQ_ITEMS: FaqItem[] = [
       'While a prayer is running, tap Journal in the row of modes and write. A question is suggested from the day’s verse, and you can tag the entry — gratitude, struggle, request and so on.',
       'The entry is saved with the prayer when you tap Amen, so each reflection keeps the date, the length of the prayer and what prompted it. Switching back to Silent or Scripture does not discard what you wrote.',
       'To read them again, open Journey and tap Reflections. You can search them, filter by tag, edit one, delete one, or export them all.',
+    ],
+  },
+  {
+    id: 'bible-offline',
+    question: 'Can I read the Bible without a connection?',
+    answer: [
+      'Only chapters you opened recently on this iPhone. Anything else needs a connection, because the translations are licensed through an online service.',
+      'You need to be signed in to read.',
     ],
   },
   {

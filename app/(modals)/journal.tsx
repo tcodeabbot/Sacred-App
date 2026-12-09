@@ -180,6 +180,7 @@ export default function JournalScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.tagScroll}
               contentContainerStyle={styles.tagRow}
             >
               {tags.map((name) => {
@@ -338,6 +339,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     color: colors.text.primary,
+  },
+  // A horizontal ScrollView grows to fill the column it sits in, which left
+  // a tall gap between the tags and the first entry. It is one row of chips.
+  tagScroll: {
+    flexGrow: 0,
   },
   tagRow: {
     gap: 8,
