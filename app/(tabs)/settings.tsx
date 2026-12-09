@@ -261,7 +261,7 @@ export default function SettingsScreen() {
   const enabledPrayers = settings.prayerSchedule.filter((p) => p.enabled).length;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Settings</Text>
 

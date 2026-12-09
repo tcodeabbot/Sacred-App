@@ -133,6 +133,8 @@ const MAIN_TARGET_SOURCES = [
   'prayer/PrayerScreenTimeManager.swift',
   'prayer/PrayerScreenTimeManager.m',
   'prayer/PrayerAppSelection.swift',
+  'prayer/BlockedAppIconsView.swift',
+  'prayer/BlockedAppIconsViewManager.m',
   'shared/PrayerWindows.swift',
   'shared/PrayerShield.swift',
 ];
@@ -179,6 +181,8 @@ function addNativeModuleToMainTarget(project, projectName) {
     { name: 'PrayerScreenTimeManager.swift', type: 'sourcecode.swift' },
     { name: 'PrayerScreenTimeManager.m', type: 'sourcecode.c.objc' },
     { name: 'PrayerAppSelection.swift', type: 'sourcecode.swift' },
+    { name: 'BlockedAppIconsView.swift', type: 'sourcecode.swift' },
+    { name: 'BlockedAppIconsViewManager.m', type: 'sourcecode.c.objc' },
     { name: 'PrayerWindows.swift', type: 'sourcecode.swift' },
     { name: 'PrayerShield.swift', type: 'sourcecode.swift' },
   ];
