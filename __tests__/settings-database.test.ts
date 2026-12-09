@@ -5,10 +5,10 @@
  */
 const mockSingle = jest.fn();
 const mockSelectAfterWrite = jest.fn(() => ({ single: mockSingle }));
-const mockUpsert = jest.fn(() => ({ select: mockSelectAfterWrite }));
+const mockUpsert = jest.fn((_row: unknown) => ({ select: mockSelectAfterWrite }));
 const mockEq = jest.fn(() => ({ single: mockSingle }));
 const mockSelectForRead = jest.fn(() => ({ eq: mockEq }));
-const mockFrom = jest.fn(() => ({ upsert: mockUpsert, select: mockSelectForRead }));
+const mockFrom = jest.fn((_table: string) => ({ upsert: mockUpsert, select: mockSelectForRead }));
 
 jest.mock('@/config/supabase', () => ({
   supabase: { from: (table: string) => mockFrom(table) },

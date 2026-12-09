@@ -10,7 +10,7 @@ const mockBuilder = {
   order: jest.fn(),
   limit: jest.fn(),
 };
-const mockFrom = jest.fn(() => mockBuilder);
+const mockFrom = jest.fn((_table: string) => mockBuilder);
 
 // The factory is hoisted above these declarations, so it has to reach for the
 // builder when the query runs rather than when the module is mocked.

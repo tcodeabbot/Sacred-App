@@ -80,7 +80,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { MINIMUM_PRAYER_SECONDS } from '@/lib/prayerSession';
 
-const mockUseAuthStore = useAuthStore as jest.Mock;
+const mockUseAuthStore = useAuthStore as unknown as jest.Mock;
 const freshAppState = useAppStore.getState();
 
 beforeEach(() => {
