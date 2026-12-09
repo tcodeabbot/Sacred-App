@@ -8,6 +8,7 @@ import {
   Platform,
   ScrollView,
   Dimensions,
+  Switch,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -63,6 +64,8 @@ export function QuickScheduleSheet({
   const [name, setName] = useState('');
   const [time, setTime] = useState(() => nextQuarterHour(new Date()));
   const [duration, setDuration] = useState(() => defaultQuickScheduleDuration(schedule));
+  // Undefined means on, for rows written before the column existed.
+  const [reminderEnabled, setReminderEnabled] = useState(() => editing?.reminderEnabled !== false);
   const [prayerId, setPrayerId] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -77,6 +80,7 @@ export function QuickScheduleSheet({
     setName(editing?.name ?? '');
     setTime(editing ? dateAt(editing.time) : nextQuarterHour(new Date()));
     setDuration(editing?.duration ?? defaultQuickScheduleDuration(schedule));
+    setReminderEnabled(editing?.reminderEnabled !== false);
     setPrayerId(editing?.selectedPrayerId);
     setError(null);
     setIsSaving(false);
@@ -124,6 +128,7 @@ export function QuickScheduleSheet({
     setIsSaving(true);
     const failure = await onSave({
       ...result.item,
+      reminderEnabled,
       ...(editing ? { id: editing.id, enabled: editing.enabled } : null),
       ...(prayerId ? { selectedPrayerId: prayerId } : null),
     });
@@ -281,6 +286,29 @@ export function QuickScheduleSheet({
           </>
         ) : null}
 
+        {/*
+          Silencing one prayer time.
+          Deliberately not the card's `enabled` switch: that one also drives app
+          blocking, so using it to stop the 7am notification would stop the 7am
+          block as well. This leaves the apps paused and only stops the
+          notification — which is the whole reason for a second flag.
+        */}
+        <Text style={styles.sectionLabel}>Reminder</Text>
+        <View style={styles.reminderRow}>
+          <Text style={styles.reminderText}>
+            {reminderEnabled
+              ? 'Notify me at this time'
+              : 'Silent — still pauses your apps'}
+          </Text>
+          <Switch
+            value={reminderEnabled}
+            onValueChange={setReminderEnabled}
+            accessibilityLabel="Reminder for this prayer time"
+            trackColor={{ false: colors.border, true: colors.accent.primary }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+
         {error ? (
           <Text style={styles.error} accessibilityRole="alert">
             {error}
@@ -409,6 +437,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text.primary,
     marginBottom: 10,
+  },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  reminderText: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.text.secondary,
   },
   chipRow: {
     flexDirection: 'row',

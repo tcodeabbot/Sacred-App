@@ -13,6 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import { notificationScheduleFor } from '@/lib/settings';
+import { REMINDER_SETTING_KEYS, affectsReminders } from '@/lib/reminders';
 
 const ROOT = path.join(__dirname, '..');
 
@@ -55,5 +56,70 @@ describe('the app store', () => {
     for (const call of calls) {
       expect(call).toMatch(/notificationScheduleFor/);
     }
+  });
+});
+
+/**
+ * A reminder setting that reschedules nothing.
+ *
+ * The effect in app/_layout.tsx is the only place reminders are registered,
+ * and it re-runs from a dependency array. A setting notificationScheduleFor
+ * reads but the array omits looks like it saved — the row shows the new value —
+ * while the notifications on the phone keep the old one until something else
+ * happens to change the schedule.
+ */
+describe('the reminder effect re-runs for every setting it reads', () => {
+  const layout = fs.readFileSync(path.join(ROOT, 'app', '_layout.tsx'), 'utf8');
+
+  /** The dependency array of the effect that calls syncPrayerScheduleItems. */
+  const deps = (() => {
+    const effect = /syncPrayerScheduleItems\(notificationScheduleFor\(settings\)\);[\s\S]*?\}, \[([\s\S]*?)\]\);/.exec(
+      layout
+    );
+    if (!effect) throw new Error('the reminder sync effect was not found in app/_layout.tsx');
+
+    return effect[1];
+  })();
+
+  // From the same constant the store and the effect use, so a new reminder
+  // setting cannot be added without both places being forced to notice.
+  it.each(REMINDER_SETTING_KEYS.filter((key) => key !== 'prayerSchedule'))(
+    'reschedules when %s changes',
+    (setting) => {
+      expect(deps).toContain(`settings.${setting}`);
+    }
+  );
+
+  it('reschedules when the prayer schedule itself changes', () => {
+    expect(deps).toContain('settings.prayerSchedule');
+  });
+});
+
+/**
+ * The store's own resync, which is the immediate path when a row is tapped.
+ *
+ * It had its own hand-written list naming only notificationsEnabled and
+ * prayerSchedule, so changing the lead time or quiet hours saved the value and
+ * never told the scheduler.
+ */
+describe('affectsReminders covers every reminder setting', () => {
+  it.each(REMINDER_SETTING_KEYS)('is true for a change to %s', (key) => {
+    expect(affectsReminders({ [key]: undefined as never })).toBe(false);
+    expect(
+      affectsReminders({
+        [key]: key === 'prayerSchedule' ? [] : (1 as never),
+      })
+    ).toBe(true);
+  });
+
+  it('is false for a setting reminders do not depend on', () => {
+    expect(affectsReminders({ dailyGoal: 8 })).toBe(false);
+    expect(affectsReminders({ graceDaysEnabled: false })).toBe(false);
+  });
+
+  it('is what the store asks, rather than its own copy of the list', () => {
+    const store = fs.readFileSync(path.join(ROOT, 'store', 'useAppStore.ts'), 'utf8');
+
+    expect(store).toContain('affectsReminders(newSettings)');
   });
 });

@@ -19,6 +19,7 @@ import {
   withGraceDayLimits,
 } from '@/lib/settings';
 import { syncPrayerScheduleItems } from '@/services/notificationService';
+import { affectsReminders } from '@/lib/reminders';
 import { secondsToStoredMinutes, toMondayFirstWeek } from '@/lib/prayerSession';
 
 /**
@@ -119,6 +120,12 @@ const initialSettings: UserSettings = {
   frequency: 'few',
   prayerStyle: 'scripture',
   notificationsEnabled: true,
+  // 0 keeps the behaviour the app has always had: the reminder arrives at the
+  // minute the prayer is due.
+  reminderLeadMinutes: 0,
+  quietHoursEnabled: false,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '07:00',
   graceDaysEnabled: true,
   maxGraceDays: 2,
   maxConsecutiveGraceDays: 1,
@@ -220,9 +227,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     // alter which reminders exist triggers a resync - every settings change
     // running a cancel-then-schedule pass would drop reminders for a second
     // each time the user nudged an unrelated picker.
-    const remindersAffected =
-      newSettings.notificationsEnabled !== undefined ||
-      newSettings.prayerSchedule !== undefined;
+    // From REMINDER_SETTING_KEYS rather than a list written out here: this
+    // copy named only notificationsEnabled and prayerSchedule, so changing the
+    // lead time or quiet hours saved the value and never told the scheduler,
+    // leaving the phone on the old reminders.
+    const remindersAffected = affectsReminders(newSettings);
     if (remindersAffected) {
       await syncRemindersFor(next);
     }

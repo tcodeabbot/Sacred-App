@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Pressable } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '@/constants/colors';
-import { Focus, formatClock, formatCountdown, formatElapsed } from '@/lib/home';
+import { Focus, UpcomingPrayer, formatClock, formatCountdown, formatElapsed } from '@/lib/home';
 
 interface PrayerFocusCardProps {
   focus: Focus;
@@ -38,7 +38,7 @@ function getCopy(focus: Focus): CardCopy {
 
     case 'missed':
       return {
-        eyebrow: 'Missed',
+        eyebrow: focus.missedCount > 1 ? `Missed · ${focus.missedCount} today` : 'Missed',
         headline: focus.prayer.item.name,
         support: `It was set for ${formatClock(focus.prayer.minutes)}. There is still time.`,
         action: `Pray it now`,
@@ -82,6 +82,11 @@ function getCopy(focus: Focus): CardCopy {
         tone: 'brand',
       };
   }
+}
+
+/** Reads the next-prayer line as a sentence rather than as punctuation. */
+function nextAccessibilityLabel(next: UpcomingPrayer): string {
+  return `Next prayer: ${next.prayer.item.name} at ${formatClock(next.prayer.minutes)}, ${formatCountdown(next.minutesUntil)}`;
 }
 
 export function PrayerFocusCard({
@@ -151,6 +156,21 @@ export function PrayerFocusCard({
         </Pressable>
       )}
 
+      {/*
+        A missed prayer leads the card, but what is next is never hidden behind
+        it. Without this the 7am prayer you did not keep is all Home says for
+        the rest of the day, and the 10pm one you could still keep is invisible.
+      */}
+      {focus.kind === 'missed' && focus.next && (
+        <View style={styles.nextRow}>
+          <Ionicons name="arrow-forward-circle-outline" size={15} color="rgba(255,255,255,0.75)" />
+          <Text style={styles.nextText} accessibilityLabel={nextAccessibilityLabel(focus.next)}>
+            Next: {focus.next.prayer.item.name} · {formatClock(focus.next.prayer.minutes)} ·{' '}
+            {formatCountdown(focus.next.minutesUntil)}
+          </Text>
+        </View>
+      )}
+
       {focus.kind !== 'no-schedule' && (
         <TouchableOpacity
           onPress={onEditSchedule}
@@ -168,6 +188,21 @@ export function PrayerFocusCard({
 }
 
 const styles = StyleSheet.create({
+  nextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.14)',
+  },
+  nextText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.85)',
+  },
   card: {
     borderRadius: 20,
     padding: 22,

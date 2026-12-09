@@ -265,3 +265,106 @@ describe('version', () => {
     expect(screen.getByText('Version 4.5.6')).toBeTruthy();
   });
 });
+
+/**
+ * Reminder customisation.
+ *
+ * "Prayer Reminders" was a single switch — the whole schedule or nothing, always
+ * at the exact minute the prayer was due. Settings offered no way to be warned
+ * ahead of time or to stop a late prayer waking you; it could only add prayer
+ * times, never shape their reminders.
+ */
+describe('customising reminders', () => {
+  it('offers a lead time, starting at the behaviour the app always had', () => {
+    render(<SettingsScreen />);
+
+    expect(screen.getByText('Remind Me')).toBeTruthy();
+    expect(screen.getByText('At prayer time')).toBeTruthy();
+  });
+
+  it('persists a chosen lead time to the account', async () => {
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByLabelText('Remind Me, currently At prayer time'));
+    fireEvent.press(await screen.findByLabelText('10 minutes before'));
+
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({ reminderLeadMinutes: 10 }, 'u1')
+    );
+  });
+
+  it('offers quiet hours, and says app blocking is unaffected by them', () => {
+    render(<SettingsScreen />);
+
+    expect(screen.getByText('Quiet Hours')).toBeTruthy();
+    expect(screen.getByText(/still pause your apps/i)).toBeTruthy();
+  });
+
+  /** A window with no times chosen would silence nothing without saying so. */
+  it('shows the window only once quiet hours are on', async () => {
+    render(<SettingsScreen />);
+    expect(screen.queryByText('Quiet From')).toBeNull();
+
+    await act(async () => {
+      useAppStore.setState({
+        settings: {
+          ...useAppStore.getState().settings,
+          quietHoursEnabled: true,
+        },
+      });
+    });
+
+    expect(screen.getByText('Quiet From')).toBeTruthy();
+    expect(screen.getByText('Quiet Until')).toBeTruthy();
+    expect(screen.getByText(/10:00 PM to 7:00 AM/)).toBeTruthy();
+  });
+
+  it('persists a changed quiet-hours start', async () => {
+    await act(async () => {
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, quietHoursEnabled: true },
+      });
+    });
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByLabelText('Quiet From, currently 10:00 PM'));
+    fireEvent.press(await screen.findByLabelText('11:30 PM'));
+
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({ quietHoursStart: '23:30' }, 'u1')
+    );
+  });
+
+  /**
+   * None of these controls mean anything while reminders are off, so showing
+   * them inert would imply the app will do something it will not.
+   */
+  it('hides every reminder control while reminders are off', async () => {
+    await act(async () => {
+      useAppStore.setState({
+        settings: {
+          ...useAppStore.getState().settings,
+          notificationsEnabled: false,
+          quietHoursEnabled: true,
+        },
+      });
+    });
+    render(<SettingsScreen />);
+
+    expect(screen.queryByText('Remind Me')).toBeNull();
+    expect(screen.queryByText('Quiet Hours')).toBeNull();
+    expect(screen.queryByText('Quiet From')).toBeNull();
+  });
+
+  /** Silencing one prayer time is a per-prayer thing, so point at where it is. */
+  it('points at Prayer Schedule for silencing a single prayer time', async () => {
+    await act(async () => {
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, quietHoursEnabled: true },
+      });
+    });
+    render(<SettingsScreen />);
+
+    expect(screen.getByText(/To silence one\s+prayer time only, open Prayer Schedule/)).toBeTruthy();
+  });
+});

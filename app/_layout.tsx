@@ -191,7 +191,19 @@ export default function RootLayout() {
     }
 
     syncPrayerScheduleItems(notificationScheduleFor(settings));
-  }, [settings.prayerSchedule, settings.notificationsEnabled, notificationsGranted]);
+    // Every input notificationScheduleFor reads has to be here, or the setting
+    // silently does nothing until something else happens to change the
+    // schedule. The per-prayer switch needs no entry of its own: it lives in
+    // prayerSchedule, and toggling it replaces that array.
+  }, [
+    settings.prayerSchedule,
+    settings.notificationsEnabled,
+    settings.reminderLeadMinutes,
+    settings.quietHoursEnabled,
+    settings.quietHoursStart,
+    settings.quietHoursEnd,
+    notificationsGranted,
+  ]);
 
   // Reschedule the app-blocking shields whenever the prayer schedule changes.
   // Deliberately independent of notificationsGranted: app blocking rests on its

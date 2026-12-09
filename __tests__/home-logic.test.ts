@@ -269,3 +269,85 @@ describe('mondayFirstIndex', () => {
     expect(mondayFirstIndex(new Date(2026, 11, 13))).toBe(6); // Sunday
   });
 });
+
+/**
+ * A missed prayer must not hide the rest of the day.
+ *
+ * getFocus picks the OLDEST missed prayer, so before this the card showed
+ * "Missed · Morning Prayer · set for 7:00 AM" from 7:30 until midnight, got
+ * staler every hour, and never mentioned the prayer at 10pm that the user
+ * could still keep.
+ */
+describe('a missed prayer still points at what is next', () => {
+  const schedule = [
+    { id: '1', name: 'Morning Prayer', time: '07:00', duration: 5, enabled: true },
+    { id: '2', name: 'Noon Prayer', time: '12:00', duration: 5, enabled: true },
+    { id: '3', name: 'Night Prayer', time: '22:30', duration: 5, enabled: true },
+  ];
+
+  /** 21:59, the time the bug was found at: everything but 22:30 is missed. */
+  const lateEvening = new Date(2026, 11, 8, 21, 59);
+
+  it('leads with the oldest miss, as before', () => {
+    const focus = getFocus(buildDayPlan(schedule, [], lateEvening), lateEvening, null);
+
+    expect(focus.kind).toBe('missed');
+    if (focus.kind !== 'missed') throw new Error('expected a missed focus');
+    expect(focus.prayer.item.name).toBe('Morning Prayer');
+  });
+
+  it('carries the next prayer alongside it, with the countdown', () => {
+    const focus = getFocus(buildDayPlan(schedule, [], lateEvening), lateEvening, null);
+
+    if (focus.kind !== 'missed') throw new Error('expected a missed focus');
+    expect(focus.next?.prayer.item.name).toBe('Night Prayer');
+    // 21:59 to 22:30.
+    expect(focus.next?.minutesUntil).toBe(31);
+  });
+
+  it('says how many of the day was missed, not just the one', () => {
+    const focus = getFocus(buildDayPlan(schedule, [], lateEvening), lateEvening, null);
+
+    if (focus.kind !== 'missed') throw new Error('expected a missed focus');
+    expect(focus.missedCount).toBe(2);
+  });
+
+  it('has no next prayer once the last one is past', () => {
+    const afterLast = new Date(2026, 11, 8, 23, 30);
+    const focus = getFocus(buildDayPlan(schedule, [], afterLast), afterLast, null);
+
+    if (focus.kind !== 'missed') throw new Error('expected a missed focus');
+    expect(focus.next).toBeNull();
+    expect(focus.missedCount).toBe(3);
+  });
+
+  /** The plain upcoming case must be untouched by the change. */
+  it('still reports a straightforward upcoming prayer as upcoming', () => {
+    const morning = new Date(2026, 11, 8, 6, 30);
+    const focus = getFocus(buildDayPlan(schedule, [], morning), morning, null);
+
+    expect(focus.kind).toBe('upcoming');
+    if (focus.kind !== 'upcoming') throw new Error('expected an upcoming focus');
+    expect(focus.prayer.item.name).toBe('Morning Prayer');
+    expect(focus.minutesUntil).toBe(30);
+  });
+
+  it('skips a prayer that was kept when choosing what is next', () => {
+    const sessions = [
+      {
+        id: 's1',
+        startedAt: new Date(2026, 11, 8, 12, 2),
+        completedAt: new Date(2026, 11, 8, 12, 7),
+        duration: 300,
+        triggeredBy: null,
+        completed: true,
+      },
+    ];
+
+    const focus = getFocus(buildDayPlan(schedule, sessions, lateEvening), lateEvening, null);
+
+    if (focus.kind !== 'missed') throw new Error('expected a missed focus');
+    expect(focus.missedCount).toBe(1);
+    expect(focus.next?.prayer.item.name).toBe('Night Prayer');
+  });
+});

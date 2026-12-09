@@ -95,6 +95,13 @@ export async function getUserSettings(userId: string) {
     frequency: data.frequency,
     prayerStyle: data.prayer_style,
     notificationsEnabled: data.notifications_enabled,
+    // Defaulted here rather than trusted: migration 007 adds these columns, and
+    // a client running against a database that has not had it applied yet must
+    // fall back to the behaviour the app always had, not to undefined.
+    reminderLeadMinutes: data.reminder_lead_minutes ?? 0,
+    quietHoursEnabled: data.quiet_hours_enabled ?? false,
+    quietHoursStart: data.quiet_hours_start ?? '22:00',
+    quietHoursEnd: data.quiet_hours_end ?? '07:00',
     graceDaysEnabled: data.grace_days_enabled,
     maxGraceDays: data.max_grace_days,
     maxConsecutiveGraceDays: data.max_consecutive_grace_days,
@@ -108,6 +115,10 @@ const SETTINGS_COLUMNS: Partial<Record<keyof UserSettings, string>> = {
   frequency: 'frequency',
   prayerStyle: 'prayer_style',
   notificationsEnabled: 'notifications_enabled',
+  reminderLeadMinutes: 'reminder_lead_minutes',
+  quietHoursEnabled: 'quiet_hours_enabled',
+  quietHoursStart: 'quiet_hours_start',
+  quietHoursEnd: 'quiet_hours_end',
   graceDaysEnabled: 'grace_days_enabled',
   maxGraceDays: 'max_grace_days',
   maxConsecutiveGraceDays: 'max_consecutive_grace_days',
@@ -544,6 +555,9 @@ export async function getPrayerSchedule(userId: string) {
     time: item.time,
     duration: item.duration,
     enabled: item.enabled,
+    // Null until migration 007 is applied; treated as on, which is what every
+    // existing prayer time did before a per-prayer switch existed.
+    reminderEnabled: item.reminder_enabled ?? true,
     selectedPrayerId: item.selected_prayer_id || undefined,
   })) as PrayerScheduleItem[];
 }
@@ -572,6 +586,9 @@ export async function createPrayerScheduleItem(
       time: item.time,
       duration: item.duration,
       enabled: item.enabled,
+      // Omitting this would let the column default to true and quietly undo a
+      // prayer time the user added with its reminder already switched off.
+      reminder_enabled: item.reminderEnabled !== false,
       sort_order: nextSortOrder,
     })
     .select()
@@ -585,6 +602,7 @@ export async function createPrayerScheduleItem(
     time: data.time,
     duration: data.duration,
     enabled: data.enabled,
+    reminderEnabled: data.reminder_enabled ?? true,
     selectedPrayerId: data.selected_prayer_id || undefined,
   } as PrayerScheduleItem;
 }
@@ -599,6 +617,7 @@ export async function updatePrayerScheduleItem(
   if (updates.time !== undefined) updateData.time = updates.time;
   if (updates.duration !== undefined) updateData.duration = updates.duration;
   if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
+  if (updates.reminderEnabled !== undefined) updateData.reminder_enabled = updates.reminderEnabled;
   if (updates.selectedPrayerId !== undefined) updateData.selected_prayer_id = updates.selectedPrayerId || null;
 
   const { data, error } = await supabase

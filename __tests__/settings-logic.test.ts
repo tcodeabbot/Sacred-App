@@ -33,6 +33,10 @@ const baseSettings: UserSettings = {
   prayerSchedule: [
     { id: '1', name: 'Morning Prayer', time: '07:00', duration: 5, enabled: true },
   ],
+  reminderLeadMinutes: 0,
+  quietHoursEnabled: false,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '07:00',
 };
 
 describe('option lists', () => {
