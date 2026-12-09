@@ -1,4 +1,10 @@
 import { PrayerScheduleItem, UserSettings } from '@/types';
+import {
+  ReminderPlanItem,
+  formatMinutesToTime,
+  parseTimeToMinutes,
+  planReminders,
+} from '@/lib/reminders';
 
 /**
  * Pure helpers behind the Settings screen.
@@ -28,6 +34,48 @@ export function formatDailyGoal(times: number): string {
 
 export function formatDayCount(days: number): string {
   return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/**
+ * The lead-time row's value, e.g. "At prayer time" or "10 minutes before".
+ *
+ * Zero is spelled out rather than shown as "0 minutes before", which reads like
+ * a broken setting.
+ */
+export function formatReminderLead(minutes: number): string {
+  if (minutes <= 0) return 'At prayer time';
+  if (minutes === 60) return 'An hour before';
+
+  return `${minutes} minutes before`;
+}
+
+/** "22:00" as "10:00 PM". Falls back to the raw value if it is not a time. */
+export function formatTimeOfDay(time: string): string {
+  const minutes = parseTimeToMinutes(time);
+  if (minutes === null) return time;
+
+  const hours24 = Math.floor(minutes / 60);
+  const suffix = hours24 < 12 ? 'AM' : 'PM';
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+
+  return `${hours12}:${String(minutes % 60).padStart(2, '0')} ${suffix}`;
+}
+
+/** Every half hour of the day, for the quiet-hours pickers. */
+export const QUIET_HOURS_OPTIONS: readonly string[] = Array.from({ length: 48 }, (_, index) =>
+  formatMinutesToTime(index * 30)
+);
+
+/**
+ * How quiet hours read as one line, e.g. "10:00 PM to 7:00 AM".
+ *
+ * Says plainly when the window silences nothing, because start and end landing
+ * on the same time is a half-finished edit the user should be able to see.
+ */
+export function formatQuietHours(start: string, end: string): string {
+  if (start === end) return 'No quiet time set';
+
+  return `${formatTimeOfDay(start)} to ${formatTimeOfDay(end)}`;
 }
 
 export function formatPrayerCount(prayers: number): string {
@@ -105,11 +153,25 @@ export function formatVersionLabel(version: string | undefined | null): string |
  * schedule itself: the schedule still drives app blocking and the Home screen
  * when reminders are off. Expressing the preference as "which items to
  * schedule" keeps that distinction and leaves one place to cancel from.
+ *
+ * The rules themselves live in lib/reminders.ts, which also applies the lead
+ * time, the per-prayer switch and quiet hours. This stays the one seam every
+ * caller goes through — __tests__/reminder-gating.test.ts enforces that — so
+ * no screen can register the raw schedule and bypass the user's preferences.
  */
 export function notificationScheduleFor(
-  settings: Pick<UserSettings, 'notificationsEnabled' | 'prayerSchedule'>
-): PrayerScheduleItem[] {
-  return settings.notificationsEnabled ? settings.prayerSchedule : [];
+  // The three reminder controls are optional so a caller that predates them,
+  // or a test that only cares about the on/off switch, still type-checks;
+  // planReminders defaults each one to the old behaviour.
+  settings: Pick<UserSettings, 'notificationsEnabled' | 'prayerSchedule'> &
+    Partial<
+      Pick<
+        UserSettings,
+        'reminderLeadMinutes' | 'quietHoursEnabled' | 'quietHoursStart' | 'quietHoursEnd'
+      >
+    >
+): ReminderPlanItem[] {
+  return planReminders(settings);
 }
 
 /** The fields user_settings actually has columns for. */
@@ -119,6 +181,10 @@ const PERSISTED_KEYS = [
   'frequency',
   'prayerStyle',
   'notificationsEnabled',
+  'reminderLeadMinutes',
+  'quietHoursEnabled',
+  'quietHoursStart',
+  'quietHoursEnd',
   'graceDaysEnabled',
   'maxGraceDays',
   'maxConsecutiveGraceDays',

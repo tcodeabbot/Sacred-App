@@ -64,7 +64,21 @@ export interface PrayerScheduleItem {
   name: string;
   time: string; // Format: "HH:mm" (24-hour)
   duration: number; // Duration in minutes
+  /**
+   * Whether this prayer time is live at all.
+   *
+   * Drives app blocking as well as the reminder, so it is not the way to
+   * silence one prayer — see reminderEnabled.
+   */
   enabled: boolean;
+  /**
+   * Whether this prayer time sends a notification.
+   *
+   * Separate from `enabled` so a prayer can still pause your apps while
+   * staying silent. Undefined is treated as on, so schedule rows written
+   * before this field existed keep reminding.
+   */
+  reminderEnabled?: boolean;
   selectedPrayerId?: string; // Reference to user's prayer to display during session
 }
 
@@ -93,6 +107,19 @@ export interface UserSettings {
   frequency: 'once' | 'few' | 'every';
   prayerStyle: 'scripture' | 'guided' | 'silent';
   notificationsEnabled: boolean;
+  /**
+   * How many minutes before a prayer its reminder arrives.
+   *
+   * 0 fires at the minute the prayer is due, which is what the app always did
+   * and is still the default. Anything higher gives the user a chance to finish
+   * what they are doing rather than being summoned mid-sentence.
+   */
+  reminderLeadMinutes: number;
+  /** When set, no reminder fires inside the window below. */
+  quietHoursEnabled: boolean;
+  /** "HH:mm". The window may wrap midnight, and usually does. */
+  quietHoursStart: string;
+  quietHoursEnd: string;
   graceDaysEnabled: boolean;
   maxGraceDays: number;
   maxConsecutiveGraceDays: number;

@@ -67,7 +67,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     heading: 'What is stored in your account',
     paragraphs: [
       'Your profile: your email address and, if the sign-in provided it, your name.',
-      'Your settings: your daily goal, whether prayer reminders are on, and your grace-day preferences.',
+      'Your settings: your daily goal, your reminder preferences (whether reminders are on, how far ahead of a prayer they arrive, any quiet hours, and which prayer times are silent), and your grace-day preferences.',
       'Your prayer schedule: the name, time and length of each prayer you have set.',
       'Your prayer sessions: when each prayer started and ended, how long it lasted, how you prayed, and the intention, journal entry and tags you chose to add.',
       'Your statistics: streaks, totals and the grace days a streak has used.',
@@ -106,7 +106,7 @@ export const PRIVACY_POLICY_SECTIONS: LegalSection[] = [
     heading: 'Prayer reminders',
     paragraphs: [
       'Prayer reminders are local notifications. Your iPhone schedules and delivers them from your prayer schedule; they are not pushed from a server, and nothing leaves the device to produce them.',
-      'You can turn reminders off under Prayer in Settings. The schedule itself keeps working: it is what app pausing runs from.',
+      'You can turn reminders off under Prayer in Settings, or shape them instead: choose how far ahead of a prayer a reminder arrives, set quiet hours in which none arrive, or silence a single prayer time from Prayer Schedule. The schedule itself keeps working through all of it: it is what app pausing runs from.',
     ],
   },
   {
@@ -203,7 +203,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'reminders-off',
     question: 'Can I turn the prayer notifications off?',
     answer: [
-      'Yes. Settings, then Prayer, then Prayer Reminders. Turning them off cancels the scheduled notifications and leaves your prayer schedule — and app pausing — exactly as it was.',
+      'Yes. Settings, then Prayer, then Prayer Reminders. Turning them off cancels the scheduled notifications and leaves your prayer schedule — and app pausing — exactly as it was. You can also keep reminders on and narrow them: Remind Me sets how far ahead of a prayer one arrives, Quiet Hours stops any arriving inside a window you choose, and a single prayer time can be made silent from Prayer Schedule while still pausing your apps.',
     ],
   },
   {

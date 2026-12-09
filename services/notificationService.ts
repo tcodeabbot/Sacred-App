@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { ReminderPlanItem, reminderBody } from '@/lib/reminders';
 import { Platform } from 'react-native';
 
 // Configure notification handler
@@ -206,7 +207,7 @@ let syncQueue: Promise<Record<string, string>> = Promise.resolve({});
 
 // Sync prayer schedule items (from useAppStore) with notifications
 export function syncPrayerScheduleItems(
-  scheduleItems: PrayerScheduleItem[]
+  scheduleItems: ReminderPlanItem[]
 ): Promise<Record<string, string>> {
   syncQueue = syncQueue
     .catch(() => ({}))
@@ -214,7 +215,7 @@ export function syncPrayerScheduleItems(
   return syncQueue;
 }
 
-async function performPrayerScheduleSync(scheduleItems: PrayerScheduleItem[]) {
+async function performPrayerScheduleSync(scheduleItems: ReminderPlanItem[]) {
   console.log('🔄 Syncing prayer schedule with notifications...', {
     totalItems: scheduleItems.length,
     enabledItems: scheduleItems.filter(i => i.enabled).length,
@@ -239,8 +240,11 @@ async function performPrayerScheduleSync(scheduleItems: PrayerScheduleItem[]) {
         };
 
         const content: any = {
-          title: 'Time for Prayer 🙏',
-          body: item.name || 'Take a moment to pause and pray',
+          // A reminder that arrives ten minutes early must not say the prayer
+          // is due now. notificationScheduleFor has already moved `time` to
+          // when this fires and left the lead here so the words can match.
+          title: item.reminderLeadMinutes ? 'Prayer coming up 🙏' : 'Time for Prayer 🙏',
+          body: reminderBody(item.name, item.reminderLeadMinutes),
           data: {
             type: 'prayer-reminder',
             scheduleId: item.id,

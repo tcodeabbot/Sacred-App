@@ -119,6 +119,12 @@ const initialSettings: UserSettings = {
   frequency: 'few',
   prayerStyle: 'scripture',
   notificationsEnabled: true,
+  // 0 keeps the behaviour the app has always had: the reminder arrives at the
+  // minute the prayer is due.
+  reminderLeadMinutes: 0,
+  quietHoursEnabled: false,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '07:00',
   graceDaysEnabled: true,
   maxGraceDays: 2,
   maxConsecutiveGraceDays: 1,

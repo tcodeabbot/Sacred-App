@@ -177,10 +177,31 @@ export function buildDayPlan(
   };
 }
 
+/** A prayer that is still to come, and how long until it is due. */
+export interface UpcomingPrayer {
+  prayer: ScheduledPrayer;
+  minutesUntil: number;
+}
+
 export type Focus =
   | { kind: 'no-schedule' }
   | { kind: 'in-session'; startedAt: Date; elapsedSeconds: number }
-  | { kind: 'missed'; prayer: ScheduledPrayer }
+  | {
+      kind: 'missed';
+      prayer: ScheduledPrayer;
+      /** How many of today's prayers are missed, this one included. */
+      missedCount: number;
+      /**
+       * The next prayer still to come, when there is one.
+       *
+       * Carried alongside the missed prayer because a missed prayer used to
+       * take the card over completely: with a 7am prayer unprayed, Home said
+       * "Missed · Morning Prayer" from 7:30 until midnight and never mentioned
+       * the prayer at 10pm that the user could still keep. The reproach got
+       * staler every hour, since the oldest miss is the one chosen.
+       */
+      next: UpcomingPrayer | null;
+    }
   | { kind: 'upcoming'; prayer: ScheduledPrayer; minutesUntil: number }
   | { kind: 'complete'; keptCount: number };
 
@@ -188,7 +209,8 @@ export type Focus =
  * The single thing the Home screen should be asking the user to do right now.
  *
  * Priority: a prayer in progress, then the oldest missed prayer, then the next
- * one due, then a finished day.
+ * one due, then a finished day. A missed prayer leads the card but no longer
+ * hides what is next — see Focus.missed.next.
  */
 export function getFocus(
   plan: DayPlan,
@@ -207,19 +229,19 @@ export function getFocus(
     return { kind: 'no-schedule' };
   }
 
-  const missed = plan.scheduled.find((entry) => entry.status === 'missed');
-  if (missed) {
-    return { kind: 'missed', prayer: missed };
-  }
-
   const nowMinutes = minutesSinceMidnight(now);
   const upcoming = plan.scheduled.find((entry) => entry.status === 'upcoming');
-  if (upcoming) {
-    return {
-      kind: 'upcoming',
-      prayer: upcoming,
-      minutesUntil: Math.max(0, upcoming.minutes - nowMinutes),
-    };
+  const next: UpcomingPrayer | null = upcoming
+    ? { prayer: upcoming, minutesUntil: Math.max(0, upcoming.minutes - nowMinutes) }
+    : null;
+
+  const missed = plan.scheduled.find((entry) => entry.status === 'missed');
+  if (missed) {
+    return { kind: 'missed', prayer: missed, missedCount: plan.missedCount, next };
+  }
+
+  if (next) {
+    return { kind: 'upcoming', prayer: next.prayer, minutesUntil: next.minutesUntil };
   }
 
   return { kind: 'complete', keptCount: plan.keptCount };

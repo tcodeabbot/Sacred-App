@@ -28,10 +28,15 @@ import {
   buildShareMessage,
   formatDailyGoal,
   formatDayCount,
+  formatQuietHours,
+  formatReminderLead,
+  formatTimeOfDay,
+  QUIET_HOURS_OPTIONS,
   formatPrayerCount,
   formatVersionLabel,
   resolveRateAction,
 } from '@/lib/settings';
+import { REMINDER_LEAD_OPTIONS } from '@/lib/reminders';
 
 /**
  * ============================================================================
@@ -139,7 +144,14 @@ function SettingsToggleRow({
 }
 
 /** Which picker sheet is open, if any. */
-type OpenPicker = 'dailyGoal' | 'maxGraceDays' | 'maxConsecutiveGraceDays' | null;
+type OpenPicker =
+  | 'dailyGoal'
+  | 'maxGraceDays'
+  | 'maxConsecutiveGraceDays'
+  | 'reminderLead'
+  | 'quietHoursStart'
+  | 'quietHoursEnd'
+  | null;
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -299,11 +311,58 @@ export default function SettingsScreen() {
             <SettingsToggleRow
               iconName="notifications-outline"
               label="Prayer Reminders"
-              description="A notification at each scheduled prayer time"
+              description="A notification for each scheduled prayer time"
               value={settings.notificationsEnabled}
               onValueChange={(notificationsEnabled) => void persist({ notificationsEnabled })}
             />
+
+            {/* Every control below only has meaning while reminders are on, so
+                they are hidden rather than shown inert — the same rule the
+                grace-day limits follow. */}
+            {settings.notificationsEnabled && (
+              <>
+                <View style={styles.separator} />
+                <SettingsRow
+                  iconName="time-outline"
+                  label="Remind Me"
+                  value={formatReminderLead(settings.reminderLeadMinutes)}
+                  onPress={() => setOpenPicker('reminderLead')}
+                />
+                <View style={styles.separator} />
+                <SettingsToggleRow
+                  iconName="moon-outline"
+                  label="Quiet Hours"
+                  description="No reminders inside this window. Prayer times still pause your apps."
+                  value={settings.quietHoursEnabled}
+                  onValueChange={(quietHoursEnabled) => void persist({ quietHoursEnabled })}
+                />
+                {settings.quietHoursEnabled && (
+                  <>
+                    <View style={styles.separator} />
+                    <SettingsRow
+                      iconName="moon-outline"
+                      label="Quiet From"
+                      value={formatTimeOfDay(settings.quietHoursStart)}
+                      onPress={() => setOpenPicker('quietHoursStart')}
+                    />
+                    <View style={styles.separator} />
+                    <SettingsRow
+                      iconName="sunny-outline"
+                      label="Quiet Until"
+                      value={formatTimeOfDay(settings.quietHoursEnd)}
+                      onPress={() => setOpenPicker('quietHoursEnd')}
+                    />
+                  </>
+                )}
+              </>
+            )}
           </View>
+          {settings.notificationsEnabled && settings.quietHoursEnabled && (
+            <Text style={styles.sectionNote}>
+              {formatQuietHours(settings.quietHoursStart, settings.quietHoursEnd)}. To silence one
+              prayer time only, open Prayer Schedule.
+            </Text>
+          )}
         </View>
 
         {/* Grace Days */}
@@ -420,6 +479,39 @@ export default function SettingsScreen() {
       />
 
       <OptionSheet
+        isVisible={openPicker === 'reminderLead'}
+        title="Remind Me"
+        description="How far ahead of a prayer its reminder arrives."
+        options={REMINDER_LEAD_OPTIONS}
+        selected={settings.reminderLeadMinutes as (typeof REMINDER_LEAD_OPTIONS)[number]}
+        formatOption={formatReminderLead}
+        onSelect={(reminderLeadMinutes) => void persist({ reminderLeadMinutes })}
+        onClose={() => setOpenPicker(null)}
+      />
+
+      <OptionSheet
+        isVisible={openPicker === 'quietHoursStart'}
+        title="Quiet From"
+        description="Reminders stop at this time."
+        options={QUIET_HOURS_OPTIONS}
+        selected={settings.quietHoursStart}
+        formatOption={formatTimeOfDay}
+        onSelect={(quietHoursStart) => void persist({ quietHoursStart })}
+        onClose={() => setOpenPicker(null)}
+      />
+
+      <OptionSheet
+        isVisible={openPicker === 'quietHoursEnd'}
+        title="Quiet Until"
+        description="Reminders start again at this time."
+        options={QUIET_HOURS_OPTIONS}
+        selected={settings.quietHoursEnd}
+        formatOption={formatTimeOfDay}
+        onSelect={(quietHoursEnd) => void persist({ quietHoursEnd })}
+        onClose={() => setOpenPicker(null)}
+      />
+
+      <OptionSheet
         isVisible={openPicker === 'maxGraceDays'}
         title="Grace Days a Month"
         description="How many missed days a month your streak will forgive."
@@ -463,6 +555,14 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 24,
+  },
+  /** A line under a group, for a consequence the rows cannot state themselves. */
+  sectionNote: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.text.tertiary,
+    marginTop: 8,
+    paddingHorizontal: 4,
   },
   sectionLabel: {
     fontSize: 12,
