@@ -34,7 +34,32 @@ supabase db push
 - Includes fields for name, time, duration, enabled status
 - Adds support for linking scheduled prayers to user's custom prayers
 - Creates default prayer schedule on user signup
-- **Status**: Needs to be applied
+- **Status**: Applied
+
+### `003_add_prayers_and_collections.sql`
+- Adds `prayers` and `prayer_collections` tables, so a user can write and
+  organise their own prayers
+- Adds `prayer_schedule.selected_prayer_id`, letting a scheduled prayer open on
+  one of them
+- **Status**: Applied
+
+### `004_add_onboarding_completed.sql`
+- Adds the flag the router reads to decide whether onboarding has been done
+- **Status**: Applied
+
+### `005_remove_seeded_prayers.sql`
+- Stops seeding starter prayers and collections on signup
+- **Status**: Applied
+
+### `006_journal_and_scripture_favorites.sql`
+- Adds a partial index on `prayer_sessions (user_id, started_at DESC)` for rows
+  carrying `journal_entry`, which is what the Reflections screen queries. Without
+  it, listing the journal scans every prayer the account has recorded.
+- Adds the `scripture_favorites` table, with RLS, for verses the user keeps.
+  `scripture_reflections` cannot hold these: its `reflection` column is NOT NULL,
+  and "keep this verse" is not a reflection.
+- Additive only — it creates an index and a table, and changes no existing row.
+- **Status**: Applied
 
 ## Current Migration Status
 

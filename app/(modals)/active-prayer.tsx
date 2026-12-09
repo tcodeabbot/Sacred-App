@@ -1,5 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -12,6 +21,8 @@ import { usePrayerStore } from '@/store/usePrayerStore';
 import { getUserPrayerById } from '@/lib/database';
 import { removeAppShield } from '@/services/prayerInterruption';
 import { getDailyScripture } from '@/lib/home';
+import { JournalComposer } from '@/components/prayer/JournalComposer';
+import { draftKeyFor, journalPromptFor } from '@/lib/journal';
 import {
   MINIMUM_PRAYER_SECONDS,
   extendTarget,
@@ -84,6 +95,13 @@ export default function ActivePrayerScreen() {
   const [saveError, setSaveError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
+  // What the user is writing, if they are. Held here rather than inside the
+  // composer so switching mode to Scripture and back does not discard it, and
+  // so completing the prayer can save it whichever mode is showing at the time.
+  const [journalText, setJournalText] = useState('');
+  const [journalTags, setJournalTags] = useState<string[]>([]);
+  const [isDraftSaved, setIsDraftSaved] = useState(false);
+
   // Derived from the clock rather than counted up, so a tick the OS delays or
   // drops cannot make the prayer look shorter than it was.
   useEffect(() => {
@@ -107,6 +125,70 @@ export default function ActivePrayerScreen() {
       void deactivateKeepAwake(KEEP_AWAKE_TAG);
     };
   }, [sessionActive]);
+
+  /**
+   * Brings back an unfinished entry for this same prayer.
+   *
+   * The user may well have left the app mid-sentence — this screen appears
+   * because something interrupted them, and a notification or a stray swipe is
+   * enough to take them away. Losing what they wrote the first time is enough
+   * to stop them ever writing again, so the draft is parked on the device under
+   * a key tied to when this prayer began.
+   */
+  useEffect(() => {
+    let cancelled = false;
+
+    AsyncStorage.getItem(draftKeyFor(startedAt))
+      .then((stored) => {
+        if (cancelled || !stored) return;
+
+        const draft = parseDraft(stored);
+        if (!draft) return;
+
+        // Never overwrites typing that has already started: the read is async
+        // and the user may have beaten it to the field.
+        setJournalText((current) => (current.length > 0 ? current : draft.text));
+        setJournalTags((current) => (current.length > 0 ? current : draft.tags));
+        setIsDraftSaved(true);
+      })
+      .catch(() => {
+        // A draft that cannot be read is not worth interrupting a prayer over.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [startedAt]);
+
+  /**
+   * Parks the draft a moment after typing stops.
+   *
+   * Debounced rather than written per keystroke, which would put a disk write
+   * behind every letter.
+   */
+  useEffect(() => {
+    if (journalText.length === 0 && journalTags.length === 0) return;
+
+    const timer = setTimeout(() => {
+      AsyncStorage.setItem(
+        draftKeyFor(startedAt),
+        JSON.stringify({ text: journalText, tags: journalTags })
+      )
+        .then(() => setIsDraftSaved(true))
+        .catch(() => {
+          // Storage being full must not break the prayer; the entry still saves
+          // to the account when the prayer is completed.
+        });
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [journalText, journalTags, startedAt]);
+
+  const toggleJournalTag = useCallback((tag: string) => {
+    setJournalTags((current) =>
+      current.includes(tag) ? current.filter((value) => value !== tag) : [...current, tag]
+    );
+  }, []);
 
   // The schedule can name a prayer of the user's to pray; it opens on it.
   useEffect(() => {
@@ -158,6 +240,12 @@ export default function ActivePrayerScreen() {
 
   const dayKey = new Date().toDateString();
   const scripture = useMemo(() => getDailyScripture(new Date(dayKey)), [dayKey]);
+  // Keyed to the verse the user has just been reading, so the question follows
+  // the thought rather than interrupting it.
+  const journalPrompt = useMemo(
+    () => journalPromptFor(scripture.theme, new Date(dayKey)),
+    [scripture.theme, dayKey]
+  );
 
   const handleExtend = () => {
     setExtendedTargetSeconds(extendTarget(targetSeconds, elapsedSeconds));
@@ -176,12 +264,18 @@ export default function ActivePrayerScreen() {
 
     setIsSaving(true);
 
+    // Sent whatever mode is showing: someone can write first and finish the
+    // prayer in silence, and the writing is still theirs. Tags only travel with
+    // an entry, because a tag on nothing has nothing to describe.
+    const entry = journalText.trim();
+
     const saved = await completePrayer(user.id, {
       startedAt,
       durationSeconds: elapsedSeconds,
       mode,
       triggeredBy: currentScheduleName,
-      tags: [],
+      tags: entry ? journalTags : [],
+      journalEntry: entry || undefined,
     });
 
     // Unblocks whether or not the save worked. A Supabase outage must not leave
@@ -191,10 +285,15 @@ export default function ActivePrayerScreen() {
     }
 
     if (!saved) {
+      // The draft stays on the device. The entry was not stored in the account,
+      // so dropping it here would lose the writing outright.
       setIsSaving(false);
       setSaveError(true);
       return;
     }
+
+    // Only once the account holds it.
+    await AsyncStorage.removeItem(draftKeyFor(startedAt)).catch(() => {});
 
     router.replace('/(modals)/prayer-complete');
   };
@@ -238,7 +337,15 @@ export default function ActivePrayerScreen() {
   return (
     <LinearGradient colors={colors.gradient.activePrayer} style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <KeyboardAvoidingView
+          style={styles.safeArea}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+        >
           <View style={styles.header}>
             <Pressable
               onPress={handleLeave}
@@ -323,12 +430,34 @@ export default function ActivePrayerScreen() {
             )}
 
             {mode === 'written' && (
-              <View style={styles.silentContent}>
-                <Ionicons name="create-outline" size={52} color={colors.accent.primary} />
-                <Text style={styles.silentText}>Journal mode coming soon...</Text>
-              </View>
+              <JournalComposer
+                prompt={journalPrompt}
+                value={journalText}
+                onChangeText={setJournalText}
+                tags={journalTags}
+                onToggleTag={toggleJournalTag}
+                isDraftSaved={isDraftSaved}
+              />
             )}
           </View>
+
+          {/*
+            Writing survives a mode change, so say so: otherwise switching to
+            Scripture looks like it threw the entry away.
+          */}
+          {mode !== 'written' && journalText.trim().length > 0 && (
+            <Pressable
+              style={styles.journalNotice}
+              onPress={() => setMode('written')}
+              accessibilityRole="button"
+              accessibilityLabel="Back to your reflection"
+            >
+              <Ionicons name="create-outline" size={16} color={colors.accent.primary} />
+              <Text style={styles.journalNoticeText}>
+                Your reflection is kept and will be saved with this prayer
+              </Text>
+            </Pressable>
+          )}
 
           <View style={styles.actions}>
             <Pressable
@@ -358,6 +487,7 @@ export default function ActivePrayerScreen() {
             </Pressable>
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -365,6 +495,22 @@ export default function ActivePrayerScreen() {
 
 function secondsSince(startedAt: Date): number {
   return Math.max(0, Math.floor((Date.now() - startedAt.getTime()) / 1000));
+}
+
+/** A parked draft, or null if what was stored is unusable. */
+function parseDraft(stored: string): { text: string; tags: string[] } | null {
+  try {
+    const parsed = JSON.parse(stored) as { text?: unknown; tags?: unknown };
+    const text = typeof parsed.text === 'string' ? parsed.text : '';
+    const tags = Array.isArray(parsed.tags)
+      ? parsed.tags.filter((tag): tag is string => typeof tag === 'string')
+      : [];
+
+    if (!text && tags.length === 0) return null;
+    return { text, tags };
+  } catch {
+    return null;
+  }
 }
 
 const styles = StyleSheet.create({
@@ -478,6 +624,21 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.text.secondary,
     textAlign: 'center',
+  },
+  journalNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: colors.accent.primaryLight,
+  },
+  journalNoticeText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text.secondary,
   },
   scriptureContent: {
     gap: 14,

@@ -38,8 +38,10 @@ import PrivacyScreen from '@/app/(modals)/privacy';
 import {
   ABOUT_SECTIONS,
   FAQ_ITEMS,
+  PRIVACY_POLICY_LAST_UPDATED,
   PRIVACY_POLICY_REVIEW_NOTICE,
   PRIVACY_POLICY_SECTIONS,
+  formatPolicyDate,
 } from '@/lib/legal';
 
 beforeEach(() => {
@@ -78,9 +80,16 @@ describe('the privacy policy screen', () => {
     }
   });
 
+  /**
+   * Derived from the constant rather than written out: the date changes every
+   * time the policy is edited, and a hardcoded one turns an honest policy
+   * update into a failing test.
+   */
   it('says when the policy was last updated, from the stored date', () => {
     render(<PrivacyScreen />);
-    expect(screen.getByText(/Last updated 7 December 2026/)).toBeTruthy();
+    expect(
+      screen.getByText(`Last updated ${formatPolicyDate(PRIVACY_POLICY_LAST_UPDATED)}`)
+    ).toBeTruthy();
   });
 
   it('flags that the policy still needs a qualified review', () => {

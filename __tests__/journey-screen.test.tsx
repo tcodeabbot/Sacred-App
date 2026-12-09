@@ -19,7 +19,11 @@ jest.mock('expo-router', () => ({
 const mockGetPrayerSessionsSince = jest.fn();
 jest.mock('@/lib/database', () => ({
   getPrayerSessionsSince: (...args: unknown[]) => mockGetPrayerSessionsSince(...args),
+  countJournalEntries: (...args: unknown[]) => mockCountJournalEntries(...args),
 }));
+
+/** How many reflections the account holds; its own query, see the screen. */
+const mockCountJournalEntries = jest.fn().mockResolvedValue(0);
 
 jest.mock('@/services/iosScreenTime', () => ({
   EMPTY_APP_SELECTION: {
@@ -239,4 +243,53 @@ it('offers a first-run route into setting prayer times', async () => {
   fireEvent.press(screen.getByLabelText('Set your prayer times'));
 
   expect(mockPush).toHaveBeenCalledWith('/(modals)/prayer-schedule');
+});
+
+/**
+ * The way into the journal.
+ *
+ * Journey is where history lives, so it is where the reflections belong. The
+ * card is shown whether or not anything has been written: hiding the entry
+ * point until the feature has been used is how it stays undiscovered.
+ */
+it('offers a route into reflections even before anything has been written', async () => {
+  mockCountJournalEntries.mockResolvedValue(0);
+
+  await renderScreen();
+
+  expect(screen.getByText('Reflections')).toBeTruthy();
+  expect(screen.getByText('What you write during prayer is kept here')).toBeTruthy();
+});
+
+it('says how many prayers were written in, once some have been', async () => {
+  mockCountJournalEntries.mockResolvedValue(4);
+  setStats({ totalPrayers: 12, totalMinutes: 75, bestStreak: 4 });
+
+  await renderScreen();
+
+  expect(screen.getByText('4 prayers you wrote in')).toBeTruthy();
+});
+
+it('counts a single reflection without saying "1 prayers"', async () => {
+  mockCountJournalEntries.mockResolvedValue(1);
+
+  await renderScreen();
+
+  expect(screen.getByText('1 prayer you wrote in')).toBeTruthy();
+});
+
+it('opens the journal when the card is tapped', async () => {
+  await renderScreen();
+
+  fireEvent.press(screen.getByLabelText('Open your reflections'));
+
+  expect(mockPush).toHaveBeenCalledWith('/(modals)/journal');
+});
+
+it('still shows the card when the count cannot be read', async () => {
+  mockCountJournalEntries.mockRejectedValue(new Error('offline'));
+
+  await renderScreen();
+
+  expect(screen.getByText('Reflections')).toBeTruthy();
 });
