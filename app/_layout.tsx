@@ -18,6 +18,7 @@ import {
 } from '@/services/notificationService';
 import { addPrayerCompletedListener, addPrayerDismissedListener } from '@/services/nativePrayerOverlay';
 import { notificationScheduleFor } from '@/lib/settings';
+import { clearReadingPosition } from '@/services/bibleApi';
 import { createPrayerSession, updateUserStatsAfterPrayer } from '@/lib/database';
 import { buildNativePrayerRecord } from '@/lib/prayerSession';
 import { useActivePrayer } from '@/hooks/useActivePrayer';
@@ -169,6 +170,7 @@ export default function RootLayout() {
       // the apps it chose to pause on this phone.
       useAppStore.getState().resetUserData();
       void clearBlockedApps();
+      void clearReadingPosition();
       useAppStore.setState({ isOnboarded: false, onboardingStatus: 'ready' });
     }
   }, [user?.id, authInitialized]);
