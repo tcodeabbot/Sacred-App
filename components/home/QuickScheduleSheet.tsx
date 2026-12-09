@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  Platform,
+  ScrollView,
+  Dimensions,
+} from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { colors } from '@/constants/colors';
-import { PrayerScheduleItem } from '@/types';
+import { PrayerScheduleItem, UserPrayer } from '@/types';
 import { formatClock, parseScheduleTime } from '@/lib/home';
 import {
   QUICK_PRAYER_NAMES,
@@ -13,6 +22,11 @@ import {
   nextQuarterHour,
   toScheduleTime,
 } from '@/lib/quickSchedule';
+
+const SNAP_POINT = 0.9;
+/** BottomSheet is a full screen tall and slid down, so the scroll area has to
+ * stop at the visible part: its height, less the grab handle. */
+const VISIBLE_HEIGHT = Dimensions.get('window').height * SNAP_POINT - 24;
 
 interface QuickScheduleSheetProps {
   isVisible: boolean;
@@ -29,6 +43,12 @@ interface QuickScheduleSheetProps {
    */
   onSave: (item: PrayerScheduleItem) => Promise<string | null>;
   onClose: () => void;
+  /** The prayer time being changed. Absent when adding a new one. */
+  editing?: PrayerScheduleItem | null;
+  /** Offers a written prayer to read during this time. */
+  prayers?: UserPrayer[];
+  /** Asks to remove the prayer time being edited. */
+  onDelete?: (item: PrayerScheduleItem) => void;
 }
 
 export function QuickScheduleSheet({
@@ -36,10 +56,14 @@ export function QuickScheduleSheet({
   schedule,
   onSave,
   onClose,
+  editing,
+  prayers,
+  onDelete,
 }: QuickScheduleSheetProps) {
   const [name, setName] = useState('');
   const [time, setTime] = useState(() => nextQuarterHour(new Date()));
   const [duration, setDuration] = useState(() => defaultQuickScheduleDuration(schedule));
+  const [prayerId, setPrayerId] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   // iOS shows the spinner inline; Android's picker is a dialog the user opens.
@@ -50,9 +74,10 @@ export function QuickScheduleSheet({
   useEffect(() => {
     if (!isVisible) return;
 
-    setName('');
-    setTime(nextQuarterHour(new Date()));
-    setDuration(defaultQuickScheduleDuration(schedule));
+    setName(editing?.name ?? '');
+    setTime(editing ? dateAt(editing.time) : nextQuarterHour(new Date()));
+    setDuration(editing?.duration ?? defaultQuickScheduleDuration(schedule));
+    setPrayerId(editing?.selectedPrayerId);
     setError(null);
     setIsSaving(false);
     setIsPickerOpen(Platform.OS === 'ios');
@@ -63,6 +88,13 @@ export function QuickScheduleSheet({
 
   const scheduleTime = toScheduleTime(time);
   const minutes = parseScheduleTime(scheduleTime);
+
+  // A stored length the chips do not offer still has to show as chosen.
+  const durations: number[] = [...QUICK_SCHEDULE_DURATIONS];
+  if (editing && !durations.includes(editing.duration)) {
+    durations.push(editing.duration);
+    durations.sort((a, b) => a - b);
+  }
 
   const handleTimeChange = (_event: unknown, picked?: Date) => {
     if (Platform.OS === 'android') {
@@ -78,7 +110,11 @@ export function QuickScheduleSheet({
   const handleSave = async () => {
     if (isSaving) return;
 
-    const result = buildQuickScheduleItem({ name, time: scheduleTime, duration }, schedule);
+    // A prayer time being edited does not clash with itself.
+    const result = buildQuickScheduleItem(
+      { name, time: scheduleTime, duration },
+      schedule.filter((entry) => entry.id !== editing?.id)
+    );
     if (!result.ok) {
       setError(result.error);
       return;
@@ -86,7 +122,11 @@ export function QuickScheduleSheet({
 
     setError(null);
     setIsSaving(true);
-    const failure = await onSave(result.item);
+    const failure = await onSave({
+      ...result.item,
+      ...(editing ? { id: editing.id, enabled: editing.enabled } : null),
+      ...(prayerId ? { selectedPrayerId: prayerId } : null),
+    });
     setIsSaving(false);
 
     if (failure) {
@@ -99,11 +139,17 @@ export function QuickScheduleSheet({
   };
 
   return (
-    <BottomSheet isVisible={isVisible} onClose={onClose} snapPoint={0.82}>
-      <View style={styles.container}>
+    <BottomSheet isVisible={isVisible} onClose={onClose} snapPoint={SNAP_POINT}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.title}>New prayer time</Text>
+            <Text style={styles.title}>{editing ? 'Edit prayer time' : 'New prayer time'}</Text>
             <Text style={styles.subtitle}>
               Sacred pauses your apps every day at this time.
             </Text>
@@ -112,7 +158,7 @@ export function QuickScheduleSheet({
           <TouchableOpacity
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Close without scheduling"
+            accessibilityLabel={editing ? 'Close without saving' : 'Close without scheduling'}
             style={styles.closeButton}
             hitSlop={10}
           >
@@ -186,7 +232,7 @@ export function QuickScheduleSheet({
 
         <Text style={styles.sectionLabel}>Length</Text>
         <View style={styles.chipRow}>
-          {QUICK_SCHEDULE_DURATIONS.map((option) => {
+          {durations.map((option) => {
             const selected = duration === option;
 
             return (
@@ -206,6 +252,35 @@ export function QuickScheduleSheet({
           })}
         </View>
 
+        {prayers && prayers.length > 0 ? (
+          <>
+            <Text style={styles.sectionLabel}>Prayer to read</Text>
+            <View style={styles.chipRow}>
+              {[{ id: undefined, title: 'None' }, ...prayers].map((option) => {
+                const selected = prayerId === option.id;
+
+                return (
+                  <TouchableOpacity
+                    key={option.id ?? 'none'}
+                    onPress={() => setPrayerId(option.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Read ${option.title}`}
+                    accessibilityState={{ selected }}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                  >
+                    <Text
+                      style={[styles.chipLabel, selected && styles.chipLabelSelected]}
+                      numberOfLines={1}
+                    >
+                      {option.title}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+
         {error ? (
           <Text style={styles.error} accessibilityRole="alert">
             {error}
@@ -215,21 +290,56 @@ export function QuickScheduleSheet({
         <TouchableOpacity
           onPress={handleSave}
           accessibilityRole="button"
-          accessibilityLabel="Add this prayer time"
+          accessibilityLabel={editing ? 'Save this prayer time' : 'Add this prayer time'}
           accessibilityState={{ disabled: isSaving, busy: isSaving }}
           style={[styles.saveButton, isSaving && styles.saveButtonSaving]}
         >
-          <Text style={styles.saveLabel}>{isSaving ? 'Saving…' : 'Add prayer time'}</Text>
+          <Text style={styles.saveLabel}>
+            {isSaving ? 'Saving…' : editing ? 'Save changes' : 'Add prayer time'}
+          </Text>
         </TouchableOpacity>
-      </View>
+
+        {editing && onDelete ? (
+          <TouchableOpacity
+            onPress={() => onDelete(editing)}
+            accessibilityRole="button"
+            accessibilityLabel="Delete this prayer time"
+            style={styles.deleteButton}
+          >
+            <Text style={styles.deleteLabel}>Delete prayer time</Text>
+          </TouchableOpacity>
+        ) : null}
+      </ScrollView>
     </BottomSheet>
   );
 }
 
+/** Today at an "HH:mm" time, for the picker. */
+function dateAt(time: string): Date {
+  const minutes = parseScheduleTime(time) ?? 0;
+  const date = new Date();
+  date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return date;
+}
+
 const styles = StyleSheet.create({
+  scroll: {
+    flexGrow: 0,
+    height: VISIBLE_HEIGHT,
+  },
+  deleteButton: {
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  deleteLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.accent.destructive,
+  },
   container: {
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 40,
   },
   header: {
     flexDirection: 'row',
