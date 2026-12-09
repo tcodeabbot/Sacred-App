@@ -22,6 +22,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('@/services/iosScreenTime', () => ({
+  getActivePrayer: jest.fn().mockResolvedValue(null),
   EMPTY_APP_SELECTION: {
     applicationCount: 0,
     categoryCount: 0,

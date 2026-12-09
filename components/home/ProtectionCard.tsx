@@ -3,9 +3,14 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/constants/colors';
 import { ProtectionSummary } from '@/lib/home';
+import { BlockedAppSelection } from '@/types';
+import { BlockedAppIcons } from './BlockedAppIcons';
 
 interface ProtectionCardProps {
   summary: ProtectionSummary;
+  selection: BlockedAppSelection;
+  /** The prayer whose window is blocking apps right now, if one is. */
+  pausedFor: string | null;
   /** Opens the app-selection flow in Settings. */
   onPress: () => void;
 }
@@ -13,11 +18,16 @@ interface ProtectionCardProps {
 /**
  * What the blocking engine did today.
  *
- * iOS never tells the app which apps were paused — only how many were picked —
- * so counts are genuinely all there is to show here.
+ * iOS only tells the app how many things were picked; the icons are drawn by
+ * the system, in BlockedAppIcons.
  */
-export function ProtectionCard({ summary, onPress }: ProtectionCardProps) {
+export function ProtectionCard({ summary, selection, pausedFor, onPress }: ProtectionCardProps) {
   const isActive = summary.pausedCount > 0;
+  const heading = !isActive
+    ? 'PROTECTION OFF'
+    : pausedFor
+      ? `PAUSED NOW · ${pausedFor.toUpperCase()}`
+      : 'PROTECTION ACTIVE';
 
   return (
     <TouchableOpacity
@@ -26,15 +36,15 @@ export function ProtectionCard({ summary, onPress }: ProtectionCardProps) {
       accessibilityRole="button"
       accessibilityLabel={
         isActive
-          ? `Protection active. ${summary.pausedCount} apps paused, ${summary.interruptsToday} interrupts today, ${summary.minutesToday} minutes in prayer.`
+          ? `${pausedFor ? `Apps paused now for ${pausedFor}` : 'Protection active'}. ${summary.pausedCount} apps paused, ${summary.interruptsToday} interrupts today, ${summary.minutesToday} minutes in prayer.`
           : 'Protection off. Choose apps to pause.'
       }
       style={styles.card}
     >
       <View style={styles.header}>
         <View style={[styles.statusDot, isActive ? styles.statusOn : styles.statusOff]} />
-        <Text style={styles.headerLabel}>
-          {isActive ? 'PROTECTION ACTIVE' : 'PROTECTION OFF'}
+        <Text style={styles.headerLabel} numberOfLines={1}>
+          {heading}
         </Text>
         <Ionicons
           name="chevron-forward"
@@ -43,6 +53,8 @@ export function ProtectionCard({ summary, onPress }: ProtectionCardProps) {
           style={styles.chevron}
         />
       </View>
+
+      {isActive ? <BlockedAppIcons selection={selection} /> : null}
 
       {isActive ? (
         <View style={styles.stats}>

@@ -17,7 +17,7 @@ import { colors } from '@/constants/colors';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRefreshUserData } from '@/hooks/useRefreshUserData';
-import { countSelectedItems } from '@/services/iosScreenTime';
+import { countSelectedItems, getActivePrayer } from '@/services/iosScreenTime';
 import {
   buildDayPlan,
   getDailyScripture,
@@ -78,6 +78,18 @@ export default function HomeScreen() {
     () => buildDayPlan(settings.prayerSchedule, todaysPrayers, now),
     [settings.prayerSchedule, todaysPrayers, now]
   );
+
+  // Read from the native side, which is what actually holds the block.
+  const [pausedFor, setPausedFor] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getActivePrayer().then((prayer) => {
+      if (active) setPausedFor(prayer?.name ?? null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [now, todaysPrayers]);
 
   const focus = useMemo(() => getFocus(plan, now, currentPrayer), [plan, now, currentPrayer]);
 
@@ -163,7 +175,7 @@ export default function HomeScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -189,7 +201,12 @@ export default function HomeScreen() {
           today={now}
         />
 
-        <ProtectionCard summary={protection} onPress={() => router.push('/(tabs)/settings')} />
+        <ProtectionCard
+          summary={protection}
+          selection={appSelection}
+          pausedFor={pausedFor}
+          onPress={() => router.push('/(tabs)/settings')}
+        />
 
         <ScriptureChip scripture={scripture} />
 

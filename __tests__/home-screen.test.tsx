@@ -25,6 +25,7 @@ jest.mock('@/services/iosScreenTime', () => ({
   countSelectedItems: (selection: { applicationCount?: number }) =>
     selection?.applicationCount ?? 0,
   getBlockedAppSelection: jest.fn().mockResolvedValue({}),
+  getActivePrayer: jest.fn().mockResolvedValue(null),
 }));
 jest.mock('@/lib/database', () => ({}));
 
@@ -50,6 +51,7 @@ jest.mock('@/store/useAuthStore', () => ({
 jest.mock('@/hooks/useRefreshUserData', () => ({ useRefreshUserData: () => {} }));
 
 import HomeScreen from '@/app/(tabs)/index';
+import { getActivePrayer } from '@/services/iosScreenTime';
 import { useAppStore } from '@/store/useAppStore';
 
 const schedule = [
@@ -137,6 +139,20 @@ it('shows what the blocker did today', () => {
   expect(screen.getByText('PROTECTION ACTIVE')).toBeTruthy();
   expect(screen.getByText('8')).toBeTruthy();
   expect(screen.getByText('5m')).toBeTruthy();
+});
+
+it('says the apps are paused while a prayer window is blocking them', async () => {
+  jest.setSystemTime(new Date(2026, 11, 7, 7, 1));
+  jest.mocked(getActivePrayer).mockResolvedValueOnce({
+    scheduleId: '1',
+    name: 'Morning Prayer',
+    duration: 5,
+  });
+  setState();
+
+  render(<HomeScreen />);
+
+  expect(await screen.findByText('PAUSED NOW · MORNING PRAYER')).toBeTruthy();
 });
 
 it('renders for a brand-new account with nothing set up', () => {
