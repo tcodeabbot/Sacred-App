@@ -57,3 +57,37 @@ describe('the app store', () => {
     }
   });
 });
+
+/**
+ * A reminder setting that reschedules nothing.
+ *
+ * The effect in app/_layout.tsx is the only place reminders are registered,
+ * and it re-runs from a dependency array. A setting notificationScheduleFor
+ * reads but the array omits looks like it saved — the row shows the new value —
+ * while the notifications on the phone keep the old one until something else
+ * happens to change the schedule.
+ */
+describe('the reminder effect re-runs for every setting it reads', () => {
+  const layout = fs.readFileSync(path.join(ROOT, 'app', '_layout.tsx'), 'utf8');
+
+  /** The dependency array of the effect that calls syncPrayerScheduleItems. */
+  const deps = (() => {
+    const effect = /syncPrayerScheduleItems\(notificationScheduleFor\(settings\)\);[\s\S]*?\}, \[([\s\S]*?)\]\);/.exec(
+      layout
+    );
+    if (!effect) throw new Error('the reminder sync effect was not found in app/_layout.tsx');
+
+    return effect[1];
+  })();
+
+  it.each([
+    'notificationsEnabled',
+    'reminderLeadMinutes',
+    'quietHoursEnabled',
+    'quietHoursStart',
+    'quietHoursEnd',
+    'prayerSchedule',
+  ])('reschedules when %s changes', (setting) => {
+    expect(deps).toContain(`settings.${setting}`);
+  });
+});
