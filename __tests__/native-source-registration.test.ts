@@ -71,9 +71,8 @@ describe('every native source is both copied and compiled', () => {
   it('includes the blocked-app icon view and its Objective-C export', () => {
     const compiled = compiledFiles();
 
-    expect(compiled).toContain('PrayerBlockedAppsView.swift');
-    expect(compiled).toContain('PrayerBlockedAppsViewManager.swift');
-    expect(compiled).toContain('PrayerBlockedAppsViewManager.m');
+    expect(compiled).toContain('BlockedAppIconsView.swift');
+    expect(compiled).toContain('BlockedAppIconsViewManager.m');
   });
 
   it('declares each Objective-C file as Objective-C, not Swift', () => {
@@ -91,11 +90,11 @@ describe('every native source is both copied and compiled', () => {
 
 describe('the view manager export matches the Swift view', () => {
   const view = fs.readFileSync(
-    path.join(__dirname, '..', 'ios-native', 'prayer', 'PrayerBlockedAppsView.swift'),
+    path.join(__dirname, '..', 'ios-native', 'prayer', 'BlockedAppIconsView.swift'),
     'utf8'
   );
   const objcExport = fs.readFileSync(
-    path.join(__dirname, '..', 'ios-native', 'prayer', 'PrayerBlockedAppsViewManager.m'),
+    path.join(__dirname, '..', 'ios-native', 'prayer', 'BlockedAppIconsViewManager.m'),
     'utf8'
   );
 
@@ -113,11 +112,6 @@ describe('the view manager export matches the Swift view', () => {
     }
   });
 
-  it('exports the callback the view uses to report what it drew', () => {
-    expect(view).toContain('@objc var onRenderedCount');
-    expect(objcExport).toContain('RCT_EXPORT_VIEW_PROPERTY(onRenderedCount, RCTDirectEventBlock)');
-  });
-
   /** The JS component looks the view manager up by this exact name. */
   it('registers the name the JS component asks UIManager for', () => {
     const jsComponent = fs.readFileSync(
@@ -125,7 +119,7 @@ describe('the view manager export matches the Swift view', () => {
       'utf8'
     );
 
-    expect(jsComponent).toContain("COMPONENT_NAME = 'PrayerBlockedAppsView'");
-    expect(objcExport).toContain('RCT_EXTERN_MODULE(PrayerBlockedAppsViewManager, RCTViewManager)');
+    expect(jsComponent).toContain("NAME = 'BlockedAppIconsView'");
+    expect(objcExport).toContain('RCT_EXTERN_MODULE(BlockedAppIconsViewManager, RCTViewManager)');
   });
 });

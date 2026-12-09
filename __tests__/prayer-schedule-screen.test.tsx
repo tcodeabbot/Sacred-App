@@ -72,6 +72,8 @@ it('opens a prayer time filled in and saves the changes', async () => {
     time: '07:00',
     duration: 15,
     enabled: true,
+    // Carried on every save so an existing prayer time keeps reminding.
+    reminderEnabled: true,
     selectedPrayerId: '',
   });
   expect(stored()).toHaveLength(1);
@@ -115,4 +117,35 @@ it('switches a prayer time off', async () => {
 
   expect(mockUpdate).toHaveBeenCalledWith('row-1', { enabled: false });
   expect(stored()[0].enabled).toBe(false);
+});
+
+/**
+ * Silencing one prayer time.
+ *
+ * Not the card's switch: that one also drives app blocking, so using it to stop
+ * the 7am notification would stop the 7am block too. The sheet's reminder
+ * switch leaves the apps paused and only stops the notification.
+ */
+it('saves a prayer time as silent while leaving the prayer itself on', async () => {
+  await openEditor();
+
+  fireEvent(screen.getByLabelText('Reminder for this prayer time'), 'valueChange', false);
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText('Save this prayer time'));
+  });
+
+  expect(mockUpdate).toHaveBeenCalledWith(
+    'row-1',
+    expect.objectContaining({ reminderEnabled: false, enabled: true })
+  );
+});
+
+it('says what a silent prayer time still does', async () => {
+  await openEditor();
+
+  expect(screen.getByText('Notify me at this time')).toBeTruthy();
+
+  fireEvent(screen.getByLabelText('Reminder for this prayer time'), 'valueChange', false);
+
+  expect(screen.getByText(/Silent — still pauses your apps/)).toBeTruthy();
 });

@@ -586,6 +586,9 @@ export async function createPrayerScheduleItem(
       time: item.time,
       duration: item.duration,
       enabled: item.enabled,
+      // Omitting this would let the column default to true and quietly undo a
+      // prayer time the user added with its reminder already switched off.
+      reminder_enabled: item.reminderEnabled !== false,
       sort_order: nextSortOrder,
     })
     .select()
@@ -599,6 +602,7 @@ export async function createPrayerScheduleItem(
     time: data.time,
     duration: data.duration,
     enabled: data.enabled,
+    reminderEnabled: data.reminder_enabled ?? true,
     selectedPrayerId: data.selected_prayer_id || undefined,
   } as PrayerScheduleItem;
 }
