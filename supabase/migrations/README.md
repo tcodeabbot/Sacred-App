@@ -59,7 +59,10 @@ supabase db push
   `scripture_reflections` cannot hold these: its `reflection` column is NOT NULL,
   and "keep this verse" is not a reflection.
 - Additive only — it creates an index and a table, and changes no existing row.
-- **Status**: Applied
+- **Status**: APPLIED 2026-12-09 (at the owner's instruction). This entry used to
+  say "Applied" before it was: `scripture_favorites` did not exist until now, so
+  saving a verse could not have worked. Verified afterwards: the table exists
+  with RLS on.
 
 ### `007_reminder_customisation.sql`
 - Adds `user_settings.reminder_lead_minutes`, `quiet_hours_enabled`,
