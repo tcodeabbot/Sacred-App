@@ -66,11 +66,17 @@ export async function getOnboardingCompleted(userId: string): Promise<boolean> {
   return data?.onboarding_completed ?? false;
 }
 
+/**
+ * An upsert, not an update. An update that matches no row succeeds without
+ * writing anything, so an account with no profiles row (the handle_new_user
+ * trigger lagged, or the row was deleted) could finish onboarding and still be
+ * sent through it on every sign-in. getOnboardingCompleted reads such an
+ * account as "not done", so the write has to create the row.
+ */
 export async function setOnboardingCompleted(userId: string): Promise<void> {
   const { error } = await supabase
     .from('profiles')
-    .update({ onboarding_completed: true })
-    .eq('id', userId);
+    .upsert({ id: userId, onboarding_completed: true }, { onConflict: 'id' });
 
   if (error) throw error;
 }
